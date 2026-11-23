@@ -1,5 +1,6 @@
 {
   config,
+  lib,
   metadata,
   modulesPath,
   pkgs,
@@ -10,6 +11,8 @@ let
 in
 {
   imports = [ "${modulesPath}/virtualisation/proxmox-image.nix" ];
+
+  age.secrets.s3.file = ../../../secrets/immich/s3_access_keys.age;
 
   environment.systemPackages = [
     pkgs.e2fsprogs
@@ -110,5 +113,13 @@ in
 
     # Match the CNPG cluster's major version so the dump restores cleanly.
     postgresql.package = pkgs.postgresql_18;
+  };
+
+  systemd.services.immich-backup = {
+    enable = true;
+    serviceConfig.Type = "oneshot";
+    script = ''
+      ${lib.getExe pkgs.rclone} --config "${config.age.secrets.s3.path}" sync /data/ garage:immich-full-backup
+    '';
   };
 }

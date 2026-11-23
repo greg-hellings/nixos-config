@@ -78,6 +78,8 @@ in
   "gitea/workerPassword.age".publicKeys = everyone;
   "gitea/runner-isaiah-podman.age".publicKeys = everyone;
 
+  "immich/s3_access_keys.age".publicKeys = everyone;
+
   "kubernetes/bw_secret.age".publicKeys = everyone;
   "kubernetes/kubernetesToken.age".publicKeys = builders ++ [
     user_isaiah
