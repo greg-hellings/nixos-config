@@ -51,7 +51,6 @@ in
 
   "linode-forgejo-runner.age".publicKeys = everyone;
   "jude-forgejo-runner.age".publicKeys = everyone;
-  "minio.age".publicKeys = everyone;
 
   "attic.age".publicKeys = everyone;
   "cache-private-key.age".publicKeys = everyone;
@@ -78,9 +77,6 @@ in
   "gitea/webhookSecret.age".publicKeys = everyone;
   "gitea/workerPassword.age".publicKeys = everyone;
   "gitea/runner-isaiah-podman.age".publicKeys = everyone;
-
-  "minio_secret_access_key.age".publicKeys = everyone;
-  "minio_access_key_id.age".publicKeys = everyone;
 
   "kubernetes/bw_secret.age".publicKeys = everyone;
   "kubernetes/kubernetesToken.age".publicKeys = builders ++ [
