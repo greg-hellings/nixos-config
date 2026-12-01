@@ -7,8 +7,8 @@
     },
     "phet": {
       "name": "phet_en_all",
-      "version": "2026-08",
-      "hash": "sha256-sQKr+K8cmCxJjBZ+/mqQmePLVD3xhLk8mUIbL9734aA="
+      "version": "2026-11",
+      "hash": "sha256-Jc4Uq1TArTFp9pYvjQGzd3VP7kzns7ZV3U3VoalgYbI="
     },
     "wikibooks": {
       "name": "wikibooks_en_all_maxi",
@@ -27,13 +27,13 @@
     },
     "wikiversity": {
       "name": "wikiversity_en_all_maxi",
-      "version": "2026-05",
-      "hash": "sha256-8mZ1CSUcF4QnDIyN0M2KedQ4pcSUCmzHBlOm93MYpCE="
+      "version": "2026-11",
+      "hash": "sha256-dFu03nq7JV+jFSDPK+DKVYtX2FQZ1jsULsNwqX5KdzU="
     },
     "wiktionary": {
       "name": "wiktionary_en_all_nopic",
-      "version": "2026-08",
-      "hash": "sha256-Unb2Oi5FFRjsW3xEUsqaT3L65ImR2j/n68R990uudgo="
+      "version": "2026-11",
+      "hash": "sha256-opCdefYq4FtkQxBWbWjnZhAP583VoGGw5PKlhchTuPs="
     }
   },
   "fr": {
@@ -44,8 +44,8 @@
     },
     "phet": {
       "name": "phet_fr_all",
-      "version": "2026-08",
-      "hash": "sha256-+RHm8oCJlS/0my9UtmrW24owox7G1wrdN/3dMD3CfME="
+      "version": "2026-11",
+      "hash": "sha256-vYnYh1xkr6edEkZKWtsyL6vndw0Ke0RTYBBWGJrRIMc="
     },
     "wikibooks": {
       "name": "wikibooks_fr_all_maxi",
@@ -64,8 +64,8 @@
     },
     "wikiversity": {
       "name": "wikiversity_fr_all_maxi",
-      "version": "2026-08",
-      "hash": "sha256-1fRmEUEmyuOyA4E6OvVKa8q5Z5xOo+wVO3YWyvSEdLA="
+      "version": "2026-11",
+      "hash": "sha256-UGbzLYvTn6n+qsW5insuL1nG2WCVh9gnHp4EloayomM="
     },
     "wiktionary": {
       "name": "wiktionary_fr_all_nopic",
@@ -76,8 +76,8 @@
   "ht": {
     "phet": {
       "name": "phet_ht_all",
-      "version": "2026-08",
-      "hash": "sha256-hUXrBzVo+zPz8x2NqSF1Z6Ia7kW8sL1VftIUoOWJRR4="
+      "version": "2026-11",
+      "hash": "sha256-Je3a4J2cQoKJifyuEhFWsXafdqihrHY+j7z8lZgPF5E="
     },
     "wikipedia": {
       "name": "wikipedia_ht_all_maxi",
