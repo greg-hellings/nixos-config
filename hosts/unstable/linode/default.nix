@@ -119,7 +119,9 @@ in
   security.acme = {
     acceptTerms = true;
     defaults = {
-      dnsPropagationCheck = false;
+      # dnsPropagationCheck was split upstream; disable both to keep prior behavior
+      dnsAuthoritativePropagationCheck = false;
+      dnsRecursivePropagationCheck = false;
       dnsResolver = "92.123.95.3:53,92.123.94.3:53,92.123.94.2:53,92.123.95.4:53,92.123.95.2:53";
       email = "greg.hellings@gmail.com";
       extraLegoRunFlags = [ "--ipv4only" ]; # Force IPv4 only
