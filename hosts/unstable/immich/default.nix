@@ -115,11 +115,19 @@ in
     postgresql.package = pkgs.postgresql_18;
   };
 
-  systemd.services.immich-backup = {
-    enable = true;
-    serviceConfig.Type = "oneshot";
-    script = ''
-      ${lib.getExe pkgs.rclone} --config "${config.age.secrets.s3.path}" sync /data/ garage:immich-full-backup
-    '';
+  systemd = {
+    services.immich-backup = {
+      enable = true;
+      serviceConfig.Type = "oneshot";
+      script = ''
+        ${lib.getExe pkgs.rclone} --config "${config.age.secrets.s3.path}" sync --progress /data/ garage:immich-full-backup
+      '';
+    };
+    timers.immich-backup = {
+      enable = true;
+      timerConfig.OnCalendar = "*-*-* 02:14:00";
+      requires = [ "immich-backup.service" ];
+      wants = [ "immich-backup.service" ];
+    };
   };
 }

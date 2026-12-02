@@ -74,6 +74,7 @@ in
   "gitea/minioSecretAccessKey.age".publicKeys = everyone;
   "gitea/oauthSecret.age".publicKeys = everyone;
   "gitea/oauthToken.age".publicKeys = everyone;
+  "gitea/rclone.age".publicKeys = everyone;
   "gitea/webhookSecret.age".publicKeys = everyone;
   "gitea/workerPassword.age".publicKeys = everyone;
   "gitea/runner-isaiah-podman.age".publicKeys = everyone;

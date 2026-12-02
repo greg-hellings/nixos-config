@@ -1,5 +1,6 @@
 {
   config,
+  lib,
   metadata,
   modulesPath,
   pkgs,
@@ -57,6 +58,10 @@ in
     };
     gitea-minio-secret-access-key = {
       file = ../../../secrets/gitea/minioSecretAccessKey.age;
+      owner = cfg.user;
+    };
+    gitea-rclone = {
+      file = ../../../secrets/gitea/rclone.age;
       owner = cfg.user;
     };
   };
@@ -167,38 +172,67 @@ in
   # passwordMode = initialOnlyRequireReset: create `greg` once with the
   # agenix-provided password and force a reset on first login. Does nothing
   # if the user already exists (e.g. after restoring the k8s database).
-  systemd.services.gitea-admin-init = {
-    description = "Create initial Gitea admin user";
-    after = [ "gitea.service" ];
-    requires = [ "gitea.service" ];
-    wantedBy = [ "multi-user.target" ];
-    path = [
-      cfg.package
-      pkgs.gawk
-      pkgs.gnugrep
-    ];
-    environment = {
-      GITEA_WORK_DIR = cfg.stateDir;
-      GITEA_CUSTOM = cfg.customDir;
+  systemd.services = {
+    gitea-admin-init = {
+      description = "Create initial Gitea admin user";
+      after = [ "gitea.service" ];
+      requires = [ "gitea.service" ];
+      wantedBy = [ "multi-user.target" ];
+      path = [
+        cfg.package
+        pkgs.gawk
+        pkgs.gnugrep
+      ];
+      environment = {
+        GITEA_WORK_DIR = cfg.stateDir;
+        GITEA_CUSTOM = cfg.customDir;
+      };
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        User = cfg.user;
+        Group = cfg.group;
+        WorkingDirectory = cfg.stateDir;
+      };
+      script = ''
+        if gitea admin user list --admin | awk 'NR > 1 { print $2 }' | grep -qx greg; then
+          echo "Admin user greg already exists"
+          exit 0
+        fi
+        gitea admin user create \
+          --admin \
+          --username greg \
+          --email greg.hellings@gmail.com \
+          --password "$(cat ${config.age.secrets.gitea-admin-password.path})" \
+          --must-change-password
+      '';
     };
-    serviceConfig = {
-      Type = "oneshot";
-      RemainAfterExit = true;
-      User = cfg.user;
-      Group = cfg.group;
-      WorkingDirectory = cfg.stateDir;
+
+    gitea-dump.serviceConfig = {
+      RemainAfterExit = "yes";
     };
-    script = ''
-      if gitea admin user list --admin | awk 'NR > 1 { print $2 }' | grep -qx greg; then
-        echo "Admin user greg already exists"
-        exit 0
-      fi
-      gitea admin user create \
-        --admin \
-        --username greg \
-        --email greg.hellings@gmail.com \
-        --password "$(cat ${config.age.secrets.gitea-admin-password.path})" \
-        --must-change-password
-    '';
+
+    gitea-dump-push =
+      let
+        script = pkgs.writeShellApplication {
+          name = "gitea-upload";
+          runtimeInputs = [
+            pkgs.rclone
+          ];
+          text = ''
+            rclone --config "${config.age.secrets.gitea-rclone.path}" copy --progress /var/lib/gitea/dump/ garage:gitea-backup
+            rm /var/lib/gitea/dump/*
+          '';
+        };
+      in
+      {
+        enable = true;
+        script = ''
+          ${lib.getExe script}
+        '';
+        after = [ "gitea-dump.service" ];
+        requires = [ "gitea-dump.service" ];
+
+      };
   };
 }
