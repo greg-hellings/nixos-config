@@ -268,6 +268,12 @@ in
           log /dev/log local0
 
         defaults
+          # Frontends must be HTTP mode: without this, `frontend https` ran in
+          # TCP mode, so hdr(host) ACLs were evaluated with no inspect-delay and
+          # any request whose bytes weren't already buffered at TLS completion
+          # fell through to <NOSRV> (empty reply, ~20-40% of requests).
+          # gitsshd overrides with `mode tcp`.
+          mode http
           log global
           timeout connect 500s
           timeout client 500s
