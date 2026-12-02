@@ -10,6 +10,11 @@ let
 in
 with lib;
 {
+  # Temporary: swap in the upstream-fixed virtualbox-host module until
+  # nixos-unstable includes nixpkgs 0ef46068eaf7. See overrides/virtualbox-host.nix.
+  disabledModules = [ "virtualisation/virtualbox-host.nix" ];
+  imports = [ ./overrides/virtualbox-host.nix ];
+
   options = {
     greg.vmdev = {
       enable = mkEnableOption "Enable this system for VM development work";
