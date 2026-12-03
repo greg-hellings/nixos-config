@@ -20,7 +20,6 @@
     };
     shellAliases = {
       nb = "nix build -L";
-      nixdu = "sudo nix-store --gc --print-roots | egrep -v \"^(/nix/var|/run/\\\\w+-system|\\\\{memory|/proc)\"";
       nixtest = "nixpkgs-review rev HEAD";
       nixup = "nix flake lock update";
       nixcopy = "nix copy --to \"s3://binary-cache/?profile=default&endpoint=nas.home%3A9000&scheme=http\"";
@@ -53,6 +52,7 @@
     };
   };
   programs = {
+    bash.shellAliases.nixdu = "sudo nix-store --gc --print-roots | egrep -v \"^(/nix/var|/run/\\\\w+-system|\\\\{memory|/proc)\"";
     carapace = {
       enable = true;
     };

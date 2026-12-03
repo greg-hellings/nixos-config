@@ -59,8 +59,8 @@ in
 
   programs = {
     broot = {
-      enable = true;
-      enableNushellIntegration = true;
+      enable = false;
+      #enableNushellIntegration = true;
       enableZshIntegration = pkgs.stdenv.hostPlatform.isDarwin;
     };
     keychain = {
