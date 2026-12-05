@@ -25,6 +25,13 @@
     };
     minecraft.url = "github:Infinidoge/nix-minecraft";
     niks3.url = "github:Mic92/niks3";
+    nix-grpc-store = {
+      url = "github:Mic92/nix-grpc-store";
+      inputs = {
+        niks3.follows = "niks3";
+        nixpkgs.follows = "nixunstable";
+      };
+    };
     nix-hardware.url = "github:nixos/nixos-hardware";
     nixpkgs-lib.url = "github:nix-community/nixpkgs.lib";
     nixvimunstable.url = "github:nix-community/nixvim/main";

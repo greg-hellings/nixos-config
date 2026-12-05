@@ -16,6 +16,7 @@
     ./kubernetes.nix
     ./linode.nix
     ./monitoring-access.nix
+    ./nix-farm.nix
     ./podman.nix
     ./print.nix
     ./proxy.nix

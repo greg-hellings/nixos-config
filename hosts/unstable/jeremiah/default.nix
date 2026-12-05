@@ -81,6 +81,8 @@ in
       priority = 254;
     };
     nebula.enable = true;
+    # Build farm scheduler + balancer (grpc://jeremiah.nebula.thehellings.com:50051)
+    nix-farm.scheduler.enable = true;
     proxies."buildbot.nebula.thehellings.com".target =
       "http://${config.services.nixbot.domain}:${toString config.services.nixbot.port}/";
     tailscale = {

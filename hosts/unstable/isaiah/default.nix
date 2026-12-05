@@ -37,6 +37,7 @@
       priority = 255;
     };
     nebula.enable = true;
+    nix-farm.builder.enable = true;
     podman.enable = true;
     tailscale = {
       enable = true;

@@ -112,6 +112,23 @@ in
   "nebula/money.key.age".publicKeys = everyone;
   "nebula/zeke.key.age".publicKeys = everyone;
 
+  # nix-grpc-store build farm (modules/nixos/nix-farm.nix). The CA key is
+  # only for issuing certificates, so no host can decrypt it.
+  "nix-farm/ca.key.age".publicKeys = users;
+  "nix-farm/lb-jeremiah.key.age".publicKeys = everyone;
+  "nix-farm/worker-isaiah.key.age".publicKeys = everyone;
+  "nix-farm/worker-jeremiah.key.age".publicKeys = everyone;
+  "nix-farm/worker-zeke.key.age".publicKeys = everyone;
+  "nix-farm/ci-exodus.key.age".publicKeys = everyone;
+  "nix-farm/ci-genesis.key.age".publicKeys = everyone;
+  "nix-farm/ci-gitea.key.age".publicKeys = everyone;
+  "nix-farm/ci-hosea.key.age".publicKeys = everyone;
+  "nix-farm/ci-immich.key.age".publicKeys = everyone;
+  "nix-farm/ci-kuma.key.age".publicKeys = everyone;
+  "nix-farm/ci-linode.key.age".publicKeys = everyone;
+  "nix-farm/ci-matrix.key.age".publicKeys = everyone;
+  "nix-farm/ci-money.key.age".publicKeys = everyone;
+
   # Custom files
   "lithic/cargo-config.toml.age".publicKeys = everyone;
 

@@ -27,6 +27,7 @@
       priority = 253;
     };
     nebula.enable = true;
+    nix-farm.builder.enable = true;
     remote-builder.enable = true;
     tailscale = {
       enable = true;
