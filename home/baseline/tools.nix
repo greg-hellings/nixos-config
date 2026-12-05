@@ -246,22 +246,6 @@ in
         };
         load_plugins.autolock = { };
         keybinds = {
-          normal._children = [
-            {
-              bind = {
-                _args = [ "Enter" ];
-                _children = [
-                  {
-                    WriteChars = "\\u{000D}";
-                    MessagePlugin = {
-                      _args = [ "autolock" ];
-                      _children = [ { } ];
-                    };
-                  }
-                ];
-              };
-            }
-          ]; # /normal
           locked._children = [
             {
               unbind = {
