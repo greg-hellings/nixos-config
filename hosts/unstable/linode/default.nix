@@ -373,15 +373,22 @@ in
           #declare capture response len 80
           #http-response capture res.hdr(Location) id 0
 
-          use_backend git if { hdr(host) -i src.thehellings.com }
+          # FIX (2026-12-04 Matrix Kuma DOWN triage): since #79 put this
+          # frontend in HTTP mode, routing relies solely on the Host header.
+          # Matrix federation peers send `Host: matrix.thehellings.com:443`
+          # (the port from our .well-known m.server), which an exact
+          # hdr(host) match rejects -> <NOSRV> 503 on every
+          # /_matrix/federation and /_matrix/key request (~13.7k since Dec 2).
+          # Strip any :port before matching.
+          use_backend git if { req.hdr(host),field(1,:) -i src.thehellings.com }
           use_backend git if { req_ssl_sni -i src.thehellings.com }
-          use_backend next if { hdr(host) -i next.thehellings.com }
+          use_backend next if { req.hdr(host),field(1,:) -i next.thehellings.com }
           use_backend next if { req_ssl_sni -i next.thehellings.com }
-          use_backend matrix if { hdr(host) -i matrix.thehellings.com }
+          use_backend matrix if { req.hdr(host),field(1,:) -i matrix.thehellings.com }
           use_backend matrix if { req_ssl_sni -i matrix.thehellings.com }
-          use_backend immich if { hdr(host) -i immich.thehellings.com }
+          use_backend immich if { req.hdr(host),field(1,:) -i immich.thehellings.com }
           use_backend immich if { req_ssl_sni -i immich.thehellings.com }
-          use_backend web if { hdr(host) -i thehellings.com }
+          use_backend web if { req.hdr(host),field(1,:) -i thehellings.com }
           use_backend web if { req_ssl_sni -i thehellings.com }
 
         backend git
