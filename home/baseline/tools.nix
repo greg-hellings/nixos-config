@@ -382,8 +382,8 @@ in
       enable = true;
       enableZshIntegration = pkgs.stdenv.hostPlatform.isDarwin;
       settings = {
-        #default_shell = "xonsh";
         default_shell = lib.getExe config.programs.nushell.package;
+        theme = "classic";
         plugins = {
           autolock = {
             _props.location = "https://github.com/fresh2dev/zellij-autolock/releases/download/0.2.2/zellij-autolock.wasm";
