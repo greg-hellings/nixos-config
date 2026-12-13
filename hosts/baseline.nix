@@ -11,6 +11,7 @@
   imports = [
     ../modules/nix-conf.nix
     top.niks3.nixosModules.niks3-auto-upload
+    top.nix-grpc-store.nixosModules.default
   ];
 
   age.secrets.niks3-api-token.file = ../secrets/niks3/api_token.age;
@@ -50,6 +51,12 @@
     wget
     xfsprogs
   ];
+
+  # Send remote builds to the nix-grpc-store build farm on jeremiah instead
+  # of ssh-ng to each builder host. The builders themselves stay out of it.
+  greg.nix-farm.client.enable = lib.mkDefault (
+    !(metadata.hosts.${config.networking.hostName}.builder or false)
+  );
 
   i18n.defaultLocale = "en_US.UTF-8";
 

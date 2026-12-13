@@ -23,19 +23,31 @@ in
       type = lib.types.bool;
       default = true;
     };
+
+    sshBuilders = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Send builds to the builder hosts over ssh-ng. NixOS hosts turn this
+        off when they use the nix-grpc-store build farm instead
+        (greg.nix-farm.client).
+      '';
+    };
   };
 
   config = {
-    programs.ssh.extraConfig = builtins.concatStringsSep "\n" (
-      lib.map (x: ''
-        Host ${x}-builder
-          Hostname ${hostname x}
-          User remote-builder-user
-      '') (lib.attrNames builderHosts)
+    programs.ssh.extraConfig = lib.mkIf cfg.sshBuilders (
+      builtins.concatStringsSep "\n" (
+        lib.map (x: ''
+          Host ${x}-builder
+            Hostname ${hostname x}
+            User remote-builder-user
+        '') (lib.attrNames builderHosts)
+      )
     );
 
     nix = {
-      buildMachines = lib.mkIf (!isBuilder) (
+      buildMachines = lib.mkIf (!isBuilder && cfg.sshBuilders) (
         lib.mapAttrsToList (k: v: {
           inherit (v) systems;
           hostName = "${k}-builder";
