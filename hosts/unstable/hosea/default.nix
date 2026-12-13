@@ -97,6 +97,7 @@ in
         libva-vdpau-driver
         #intel-media-sdk
         intel-compute-runtime
+        vpl-gpu-rt
       ];
     };
   };
