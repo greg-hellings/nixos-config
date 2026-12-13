@@ -8,6 +8,7 @@
 
 let
   ip = metadata.hosts.${config.networking.hostName}.ip;
+  farm = config.greg.nix-farm;
   mk = file: {
     inherit file;
     owner = "nixbot";
@@ -26,6 +27,11 @@ in
     gitea-oauthSecret = mk ../../../secrets/gitea/oauthSecret.age;
     gitea-webhookSecret = mk ../../../secrets/gitea/webhookSecret.age;
   };
+
+  # nixbot runs `nix build --store grpc://...`, which needs the grpc://
+  # store plugin. Jeremiah is a farm node, not a client, so the farm
+  # module doesn't enable it here.
+  programs.nix-grpc-store.enable = true;
 
   # Bootloader.
   boot = {
@@ -129,6 +135,19 @@ in
     nixbot = {
       enable = true;
       admins = [ "gitea:greg" ];
+      # Build in the farm instead of jeremiah's local store, so isaiah and
+      # zeke share CI work. Outputs land in niks3 via the farm, which is
+      # why this can't be combined with nixbot's own `uploaders`.
+      buildStore = {
+        url =
+          "grpc://${farm.schedulerHost}.nebula.thehellings.com:${toString farm.balancerPort}"
+          + "?system=x86_64-linux"
+          + "&ca-cert=${../../../secrets/nix-farm/ca.crt}";
+        # No client certificate: nixbot hands each build a short-lived
+        # token for this audience (in $NIX_GRPC_TOKEN_FILE), and the farm
+        # nodes trust nixbot as an issuer (greg.nix-farm.nixbot).
+        oidcAudience = farm.nixbot.audience;
+      };
       # Optional to build non-default branches at a time
       branches = {
         default = {
