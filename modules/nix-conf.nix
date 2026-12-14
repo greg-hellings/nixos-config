@@ -1,21 +1,12 @@
 {
   config,
   lib,
-  metadata,
   pkgs,
   ...
 }:
 
 let
-  builderHosts = lib.filterAttrs (_n: v: (builtins.hasAttr "builder" v) && v.builder) metadata.hosts;
   cfg = config.greg.nix;
-  hostname = x: if cfg.cache then "${x}.nebula.thehellings.com" else "${x}.thehellings.lan";
-  # Checks if this hostName appears in the list of builder hosts
-  isBuilder =
-    let
-      h = if (lib.hasAttr "networking" config) then config.networking.hostName else "";
-    in
-    (builtins.elem h (lib.mapAttrsToList (k: _: k) builderHosts));
 in
 {
   options.greg.nix = {
@@ -23,38 +14,10 @@ in
       type = lib.types.bool;
       default = true;
     };
-
-    sshBuilders = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = ''
-        Send builds to the builder hosts over ssh-ng. NixOS hosts turn this
-        off when they use the nix-grpc-store build farm instead
-        (greg.nix-farm.client).
-      '';
-    };
   };
 
   config = {
-    programs.ssh.extraConfig = lib.mkIf cfg.sshBuilders (
-      builtins.concatStringsSep "\n" (
-        lib.map (x: ''
-          Host ${x}-builder
-            Hostname ${hostname x}
-            User remote-builder-user
-        '') (lib.attrNames builderHosts)
-      )
-    );
-
     nix = {
-      buildMachines = lib.mkIf (!isBuilder && cfg.sshBuilders) (
-        lib.mapAttrsToList (k: v: {
-          inherit (v) systems;
-          hostName = "${k}-builder";
-          protocol = "ssh-ng";
-        }) builderHosts
-      );
-      distributedBuilds = true;
       gc = {
         automatic = true;
         # Scheduling of them is different in nixos vs nix-darwin, so check for

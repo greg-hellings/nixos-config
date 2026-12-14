@@ -238,10 +238,13 @@ in
         mode = "0400";
       };
 
-      # Replaces the ssh-ng builders from modules/nix-conf.nix
-      greg.nix.sshBuilders = false;
-
       programs.nix-grpc-store.enable = true;
+
+      environment.etc = {
+        "nix/ca".source = caFile;
+        "nix/cert".source = "${certDir}/ci-${host}.crt";
+        "nix/key".source = config.age.secrets.nix-farm-client-key.path;
+      };
 
       nix = {
         distributedBuilds = true;
@@ -249,9 +252,9 @@ in
           hostName =
             "grpc://${balancerHost}:${toString cfg.balancerPort}"
             + "?system=${system}"
-            + "&ca-cert=${caFile}"
-            + "&client-cert=${certDir}/ci-${host}.crt"
-            + "&client-key=${config.age.secrets.nix-farm-client-key.path}";
+            + "&ca-cert=/etc/nix/ca"
+            + "&client-cert=/etc/nix/cert"
+            + "&client-key=/etc/nix/key";
           protocol = null;
           inherit system;
           supportedFeatures = [
