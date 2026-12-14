@@ -1,0 +1,66 @@
+name: Darwin builds
+
+# Builds every nix-darwin host plus the macOS home-manager configurations on
+# a GitHub-hosted Apple Silicon runner, joins the Nebula mesh as `ci1`, and
+# pushes the results to niks3 on hosea.
+#
+# Secrets:
+#   NEBULA_CI1_CRT  contents of secrets/nebula/ci1.crt
+#   NEBULA_CI1_KEY  the decrypted ci1 Nebula private key
+#   NIKS3_TOKEN     niks3 API token (secrets/niks3/api_token.age)
+
+"on":
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  darwin:
+    runs-on: macos-latest  # aarch64-darwin
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            extra-substituters = https://nix-community.cachix.org https://greg-hellings.cachix.org
+            extra-trusted-public-keys = nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs= greg-hellings.cachix.org-1:y01Jl/L5evlhxdnUW6n56AiI1k8g1wxWhTxJCe7XSco=
+
+      - name: Build darwin and home-manager targets
+        run: nix run .#ci-build -- --home ivr --home lithic --out ci-out-paths
+
+      # The next two steps still run when some targets failed to build, so
+      # the ones that did build are cached. Secrets aren't available to PRs
+      # from forks, so those skip the push.
+      - name: Join Nebula mesh as ci1
+        if: >-
+          !cancelled() && hashFiles('ci-out-paths') != '' &&
+          (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        env:
+          NEBULA_CERT: ${{ secrets.NEBULA_CI1_CRT }}
+          NEBULA_KEY: ${{ secrets.NEBULA_CI1_KEY }}
+        run: nix run .#ci-nebula -- up
+
+      - name: Push to niks3
+        if: >-
+          !cancelled() && hashFiles('ci-out-paths') != '' &&
+          (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        env:
+          NIKS3_TOKEN: ${{ secrets.NIKS3_TOKEN }}
+        run: nix run .#ci-push -- ci-out-paths
+
+      - name: Leave Nebula mesh
+        if: always()
+        run: nix run .#ci-nebula -- down
