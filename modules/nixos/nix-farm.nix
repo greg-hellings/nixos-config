@@ -28,6 +28,12 @@
 #   lb-<host>      envoy, towards the nodes (and as its listener cert)
 #   ci-<host>      each client host, towards the balancer
 # See secrets/nix-farm/README.md for issuing new ones.
+#
+# nixbot (CI on jeremiah) doesn't use a certificate. It mints a short-lived
+# OIDC token per build (services.nixbot.buildStore.oidcAudience), and the
+# nodes verify it against nixbot's JWKS (greg.nix-farm.nixbot). A key file
+# wouldn't work there anyway: nixbot's eval sandbox can't read /run/agenix,
+# and import-from-derivation builds connect to the farm from inside it.
 
 let
   cfg = config.greg.nix-farm;
@@ -80,6 +86,39 @@ in
       default = 64;
       description = "Builds a client sends to the farm at once, per system";
     };
+
+    nixbot = {
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Accept nixbot's per-build OIDC tokens on the farm nodes";
+      };
+
+      issuer = lib.mkOption {
+        type = lib.types.str;
+        default = "http://buildbot.nebula.thehellings.com:8010";
+        description = ''
+          nixbot's issuer URL, the `iss` claim of its tokens. It must match
+          exactly. nixbot serves the discovery document and JWKS under it
+          without authentication.
+        '';
+      };
+
+      audience = lib.mkOption {
+        type = lib.types.str;
+        default = "nix-farm";
+        description = "Audience nixbot requests tokens for (services.nixbot.buildStore.oidcAudience)";
+      };
+
+      repositoryOwners = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ "greg" ];
+        description = ''
+          Only tokens for builds of repositories owned by these forge users
+          or orgs are accepted
+        '';
+      };
+    };
   };
 
   config = lib.mkMerge [
@@ -129,6 +168,26 @@ in
             role = "trusted";
           }
         ];
+        # nixbot's build tokens. They get `admin` (= trusted), the same as
+        # the ci-* certificates: `nix build --store` uploads the evaluated
+        # .drv files unsigned, and `write` only accepts signed imports.
+        oidc = lib.mkIf cfg.nixbot.enable {
+          # nixbot only serves plain http on the nebula name. The discovery
+          # and JWKS fetches stay inside the encrypted nebula overlay.
+          allow_insecure = true;
+          providers.nixbot = {
+            inherit (cfg.nixbot) issuer audience;
+            rules = [
+              {
+                bound_claims = {
+                  forge = [ "gitea" ];
+                  repository_owner = cfg.nixbot.repositoryOwners;
+                };
+                scopes = [ "admin" ];
+              }
+            ];
+          };
+        };
         niks3 = {
           package = top.niks3.packages.${pkgs.stdenv.hostPlatform.system}.niks3;
           url = config.services.niks3-auto-upload.serverUrl;
