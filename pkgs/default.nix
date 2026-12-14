@@ -15,6 +15,9 @@ let
     aacs = c ./aacs.nix { };
     adblock_update = c ./adblock_update.nix { };
     brew = c ./homebrew.nix { };
+    ci-build = c ./ci-build { };
+    ci-nebula = c ./ci-nebula { };
+    ci-push = c ./ci-push { inherit (top.niks3.packages.${system}) niks3; };
     create_ssl = c ./create_ssl.nix { };
     dockerCompat =
       pkgs.runCommand "docker-compat"
