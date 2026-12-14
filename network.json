@@ -153,6 +153,10 @@
       "ts": "100.119.228.115",
       "aliases": ["s3"]
     },
+    "ci1": {
+      "comment": "Used in GitHub Actions for MacOS builds",
+      "nebulaIp": "10.157.0.200"
+    },
     "hermes": {
       "ip": "10.42.1.18",
       "mac": "BC:24:11:E4:72:AB",

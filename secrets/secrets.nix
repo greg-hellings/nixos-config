@@ -98,6 +98,7 @@ in
 
   # Nebula mesh network — one private key per host, encrypted to that host's
   # system key + all user keys so Greg can (re)encrypt them from any machine.
+  "nebula/ci1.key.age".publicKeys = everyone;
   "nebula/exodus.key.age".publicKeys = everyone;
   "nebula/genesis.key.age".publicKeys = everyone;
   "nebula/gitea.key.age".publicKeys = everyone;
