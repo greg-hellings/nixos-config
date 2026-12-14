@@ -44,6 +44,7 @@ done
 for h in "${homes[@]}"; do
 	targets+=("${flake}#homeConfigurations.\"${h}\".activationPackage")
 done
+targets+=("${flake}#devShells.aarch64-darwin.default")
 
 echo "Building ${#targets[@]} targets:"
 printf '  %s\n' "${targets[@]}"
