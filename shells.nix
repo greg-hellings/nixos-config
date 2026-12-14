@@ -1,17 +1,13 @@
 {
-  colmena,
   packages,
   pkgs,
   ...
 }:
-let
-  inherit (pkgs.stdenv.hostPlatform) system;
-in
 {
   default = pkgs.mkShell {
     buildInputs = with pkgs; [
       bashInteractive
-      colmena.packages.${system}.default
+      colmena
       stdenv.cc
       curl
       git
