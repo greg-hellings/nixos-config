@@ -3,6 +3,7 @@ namespace: matrix
 resources:
   - namespace.yaml
   - dendrite-config.yaml
+  - pvc.yaml
   - deployment.yaml
   - service.yaml
   - ingress.yaml

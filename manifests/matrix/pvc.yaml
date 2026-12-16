@@ -1,0 +1,15 @@
+---
+# JetStream streams/offsets, media store and search index. Before this was
+# added, all of it lived in the container's writable layer and was lost on
+# every restart.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: zendrite-data
+spec:
+  storageClassName: longhorn-default
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 20Gi
