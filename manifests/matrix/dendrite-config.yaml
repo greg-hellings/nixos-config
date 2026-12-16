@@ -41,12 +41,12 @@ spec:
       data:
         matrix.pem: "{{ .matrix_pem }}"
         # yamllint disable rule:line-length
-        dendrite.yaml: |
+        zendrite.yaml: |
           version: 2
           global:
             server_name: thehellings.com
             key_id: ed25519:auto
-            private_key: /etc/dendrite/matrix.pem
+            private_key: /etc/zendrite/matrix.pem
             database:
               connection_string: "postgres://{{ .username | urlquery }}:{{ .password | urlquery }}@postgres-rw.db.svc.cluster.local/matrix?sslmode=disable"
               max_open_conns: 90
@@ -54,7 +54,6 @@ spec:
               conn_max_lifetime: -1
             well_known_server_name: "http://matrix.thehellings.com"
             well_known_client_name: "http://matrix.thehellings.com"
-            well_known_sliding_sync_proxy: ""
             disable_federation: false
             presence:
               enable_inbound: false
@@ -63,13 +62,18 @@ spec:
               - matrix.org
               - vector.im
             jetstream:
-              storage_path: /var/dendrite
+              # Persistent (PVC) so pending stream messages and consumer
+              # offsets survive restarts. Zendrite starts fresh streams
+              # under its own default prefix and replays from the database.
+              storage_path: /var/lib/zendrite/jetstream
               addresses: []
-              topic_prefix: Dendrite
+              topic_prefix: Zendrite
               in_memory: false
               disable_tls_validation: true
               credentials_path: ""
             metrics:
+              # Leave off: /metrics is served on the public listener and
+              # haproxy forwards every path to it.
               enabled: false
               basic_auth:
                 username: metrics
@@ -149,9 +153,10 @@ spec:
               - fc00::/7
             allow_networks:
               - 0.0.0.0/0
+              - ::/0
           key_server: {}
           media_api:
-            base_path: /var/dendrite/media
+            base_path: /var/lib/zendrite/media
             max_file_size_bytes: 10485760
             dynamic_thumbnails: false
             max_thumbnail_generators: 10
@@ -167,11 +172,15 @@ spec:
                 method: scale
           room_server:
             default_room_version: "10"
+            # Zendrite defaults to purging rooms nobody local still cares
+            # about on first start. Keep the Dendrite behaviour until the
+            # /_zendrite/admin/emptyRooms list has been reviewed.
+            auto_purge_empty_rooms: never
           sync_api:
             real_ip_header: ""
             search:
               enabled: false
-              index_path: /var/dendrite/searchindex
+              index_path: /var/lib/zendrite/searchindex
               in_memory: false
               language: en
           user_api:
@@ -185,15 +194,4 @@ spec:
             mscs: []
           tracing:
             enabled: false
-            jaeger:
-              serviceName: ""
-              disabled: false
-              rpc_metrics: false
-              traceid_128bit: false
-              tags: []
-              sampler: null
-              reporter: null
-              headers: null
-              baggage_restrictions: null
-              throttler: null
         # yamllint enable rule:line-length

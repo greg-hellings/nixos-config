@@ -1,3 +1,8 @@
+---
+# Zendrite (https://codefloe.com/pat-s/zendrite), the maintained fork of
+# Dendrite. Resource names and the app=dendrite selector are kept on purpose:
+# `kubectl apply -k` does not prune, so renaming the Deployment would leave
+# the old Dendrite pod running against the same database.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -6,6 +11,10 @@ metadata:
     app: dendrite
 spec:
   replicas: 1
+  # The data volume is ReadWriteOnce and two homeservers must never share
+  # the database, so never run old and new side by side.
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: dendrite
@@ -14,16 +23,60 @@ spec:
       labels:
         app: dendrite
     spec:
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
       containers:
-        - name: dendrite
-          image: ghcr.io/element-hq/dendrite-monolith:latest
+        - name: zendrite
+          # 4.0.0, pinned by digest so restarts never upgrade silently.
+          # yamllint disable-line rule:line-length
+          image: docker.io/pats22/zendrite:4.0.0@sha256:8c1bebedcba7826c3c518c6af047355d5e153b376682cbe45579749e6d3b7d97
+          imagePullPolicy: IfNotPresent
+          args:
+            - --config
+            - /etc/zendrite/zendrite.yaml
           ports:
             - containerPort: 8008
               name: http
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              memory: 4Gi
+          startupProbe:
+            httpGet:
+              path: /_zendrite/monitor/up
+              port: http
+            periodSeconds: 10
+            # First start runs the schema migration and the syncapi
+            # state-delta compaction; give it up to 30 minutes.
+            failureThreshold: 180
+          livenessProbe:
+            httpGet:
+              path: /_zendrite/monitor/up
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 4
+          readinessProbe:
+            httpGet:
+              path: /_zendrite/monitor/health
+              port: http
+            periodSeconds: 15
+            timeoutSeconds: 5
           volumeMounts:
             - name: config-volume
-              mountPath: /etc/dendrite
+              mountPath: /etc/zendrite
+              readOnly: true
+            - name: data
+              mountPath: /var/lib/zendrite
       volumes:
         - name: config-volume
           secret:
             secretName: dendrite-config
+        - name: data
+          persistentVolumeClaim:
+            claimName: zendrite-data
