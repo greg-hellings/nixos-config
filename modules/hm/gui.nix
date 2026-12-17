@@ -31,7 +31,7 @@ in
           ]
           [
             cdrtools
-            element-desktop
+            fluffychat
             freetube
             kopia-ui
             onlyoffice-desktopeditors
