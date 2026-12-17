@@ -81,6 +81,11 @@ in
     };
     nushell = {
       enable = true;
+      extraConfig = ''
+        def grafana_sa_tokens [] {
+          lithic repo pulumi --app-name grafana-service-accounts stack output service_account_tokens --show-secrets e> /dev/null | tail -n 1 | from json
+        }
+      '';
     };
     starship = {
       enable = true;
