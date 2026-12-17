@@ -123,11 +123,15 @@ in
         ${lib.getExe pkgs.rclone} --config "${config.age.secrets.s3.path}" sync --progress /data/ garage:immich-full-backup
       '';
     };
+    # A timer must be wanted by timers.target to be armed at boot/switch.
+    # (requires/wants on the service only made starting the timer run a
+    # sync immediately, and nothing ever started the timer.)
     timers.immich-backup = {
-      enable = true;
-      timerConfig.OnCalendar = "*-*-* 02:14:00";
-      requires = [ "immich-backup.service" ];
-      wants = [ "immich-backup.service" ];
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnCalendar = "*-*-* 02:14:00";
+        Persistent = true;
+      };
     };
   };
 }
