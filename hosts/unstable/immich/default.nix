@@ -127,6 +127,7 @@ in
     # (requires/wants on the service only made starting the timer run a
     # sync immediately, and nothing ever started the timer.)
     timers.immich-backup = {
+      enable = true;
       wantedBy = [ "timers.target" ];
       timerConfig = {
         OnCalendar = "*-*-* 02:14:00";
