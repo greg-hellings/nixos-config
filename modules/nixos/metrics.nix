@@ -36,6 +36,14 @@ let
     n: lib.optional (exp ? ${n} && exp.${n}.enable) exp.${n}.port
   ) exporterNames;
   ports = lib.unique (exporterPorts ++ cfg.extraPorts);
+
+  # stub_status lives on its own loopback-only port. Do NOT use
+  # services.nginx.statusPage: it adds a vhost on 0.0.0.0:80, which
+  #   - breaks nginx entirely where something else owns :80 (linode's
+  #     haproxy -> nginx bind() failure -> Nextcloud 502), and
+  #   - is shadowed by an existing default_server vhost elsewhere (jeremiah
+  #     -> /nginx_status 404, nginx_up 0).
+  nginxStatusPort = 9112;
 in
 {
   options.greg.metrics = {
@@ -66,7 +74,7 @@ in
 
         nginx = lib.mkIf svc.nginx.enable {
           enable = true;
-          scrapeUri = "http://127.0.0.1/nginx_status";
+          scrapeUri = "http://127.0.0.1:${toString nginxStatusPort}/nginx_status";
         };
 
         postgres = lib.mkIf svc.postgresql.enable {
@@ -99,7 +107,20 @@ in
         };
       };
 
-      nginx.statusPage = lib.mkIf svc.nginx.enable true;
+      nginx.virtualHosts."nginx-status" = lib.mkIf svc.nginx.enable {
+        listen = [
+          {
+            addr = "127.0.0.1";
+            port = nginxStatusPort;
+          }
+        ];
+        locations."= /nginx_status".extraConfig = ''
+          stub_status on;
+          access_log off;
+          allow 127.0.0.1;
+          deny all;
+        '';
+      };
 
       bind.extraConfig = lib.mkIf svc.bind.enable ''
         statistics-channels {
