@@ -1,6 +1,5 @@
 {
   config,
-  lib,
   metadata,
   modulesPath,
   pkgs,
@@ -58,10 +57,6 @@ in
     };
     gitea-minio-secret-access-key = {
       file = ../../../secrets/gitea/minioSecretAccessKey.age;
-      owner = cfg.user;
-    };
-    gitea-rclone = {
-      file = ../../../secrets/gitea/rclone.age;
       owner = cfg.user;
     };
   };
@@ -208,31 +203,13 @@ in
       '';
     };
 
-    gitea-dump.serviceConfig = {
-      RemainAfterExit = "yes";
-    };
-
-    gitea-dump-push =
-      let
-        script = pkgs.writeShellApplication {
-          name = "gitea-upload";
-          runtimeInputs = [
-            pkgs.rclone
-          ];
-          text = ''
-            rclone --config "${config.age.secrets.gitea-rclone.path}" copy --progress /var/lib/gitea/dump/ garage:gitea-backup
-            rm /var/lib/gitea/dump/*
-          '';
-        };
-      in
-      {
-        enable = true;
-        script = ''
-          ${lib.getExe script}
-        '';
-        after = [ "gitea-dump.service" ];
-        requires = [ "gitea-dump.service" ];
-
-      };
+    # Keep only the newest dump. Older ones already live in restic
+    # (greg.backup job above), and each dump is ~GBs on an 80G disk.
+    # Note: do NOT set RemainAfterExit here -- it leaves the oneshot
+    # "active (exited)" after the first run, so the 03:00 timer never
+    # re-triggers it.
+    gitea-dump.postStart = ''
+      ls -1t ${cfg.dump.backupDir}/gitea-dump-* | tail -n +2 | xargs -r rm -f --
+    '';
   };
 }
