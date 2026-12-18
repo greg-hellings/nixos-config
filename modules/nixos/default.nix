@@ -14,6 +14,7 @@
     ./kde.nix
     #./kiwix-serve.nix
     ./kubernetes.nix
+    ./metrics.nix
     ./linode.nix
     ./monitoring-access.nix
     ./nix-farm.nix

@@ -17,6 +17,7 @@
   ];
 
   greg = {
+    metrics.smartctl = true;
     home = true;
     gnome.enable = false;
     proxies = {

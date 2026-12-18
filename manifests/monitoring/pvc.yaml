@@ -3,11 +3,12 @@ kind: PersistentVolumeClaim
 metadata:
   name: prometheus-data
   labels:
-    app: prometheus-deployment
+    app: prometheus
 spec:
+  # hdd,large Longhorn disks (3 replicas, ~6.5T+ free per node)
   storageClassName: longhorn-default
   accessModes:
-    - ReadWriteMany
+    - ReadWriteOnce
   resources:
     requests:
-      storage: "100Gi"
+      storage: 500Gi

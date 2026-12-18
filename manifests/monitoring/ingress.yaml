@@ -12,3 +12,32 @@ spec:
   tls:
     - hosts:
         - prometheus
+---
+# LAN access (Grafana on hosea uses this). *.k3s.thehellings.lan -> keepalived VIP
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: prometheus-direct
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: prometheus.k3s.thehellings.lan
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: prometheus
+                port:
+                  name: http
+    - host: alertmanager.k3s.thehellings.lan
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: alertmanager
+                port:
+                  name: http

@@ -54,6 +54,7 @@ in
   services.vnstat.enable = true;
 
   greg = {
+    metrics.extraPorts = [ 8405 ]; # haproxy prometheus exporter
     backup.jobs = {
       nextcloud-bkup = {
         src = "/var/lib/nextcloud";
@@ -312,6 +313,14 @@ in
           stats enable
           stats uri /
           stats refresh 10s
+
+        # Prometheus exporter (built-in PROMEX). Port is only opened on
+        # nebula0 via greg.metrics.extraPorts.
+        frontend prometheus
+          mode http
+          bind *:8405
+          http-request use-service prometheus-exporter if { path /metrics }
+          no log
 
         frontend https
           # Explicit backlog matching global maxconn (3000): HAProxy's

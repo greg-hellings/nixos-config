@@ -17,6 +17,7 @@
   boot.extraModulePackages = [ config.boot.kernelPackages.v4l2loopback ];
 
   greg = {
+    metrics.smartctl = true;
     gitea-runner = {
       enable = true;
       extraLabels = [ "bare-metal:host" ];

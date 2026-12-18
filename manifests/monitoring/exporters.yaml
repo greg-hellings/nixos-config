@@ -1,0 +1,313 @@
+# Probe/proxy exporters: Prometheus calls these with ?target=... (multi-target pattern)
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: blackbox-config
+data:
+  blackbox.yml: |
+    modules:
+      http_2xx:
+        prober: http
+        timeout: 10s
+        http:
+          preferred_ip_protocol: ip4
+          follow_redirects: true
+          valid_status_codes: []  # 2xx
+      http_any:
+        # appliance UIs that 302/401 to a login page still count as "up"
+        prober: http
+        timeout: 10s
+        http:
+          preferred_ip_protocol: ip4
+          follow_redirects: false
+          valid_status_codes: [200, 301, 302, 303, 307, 308, 401, 403]
+          tls_config:
+            insecure_skip_verify: true
+      tls_cert:
+        prober: tcp
+        timeout: 10s
+        tcp:
+          preferred_ip_protocol: ip4
+          tls: true
+      tcp_connect:
+        prober: tcp
+        timeout: 5s
+        tcp:
+          preferred_ip_protocol: ip4
+      icmp:
+        prober: icmp
+        timeout: 5s
+        icmp:
+          preferred_ip_protocol: ip4
+      dns_lan:
+        prober: dns
+        timeout: 5s
+        dns:
+          preferred_ip_protocol: ip4
+          query_name: genesis.thehellings.lan
+          query_type: A
+          valid_rcodes: [NOERROR]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: blackbox-exporter
+  labels:
+    app: blackbox-exporter
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: blackbox-exporter
+  template:
+    metadata:
+      labels:
+        app: blackbox-exporter
+    spec:
+      containers:
+        - name: blackbox-exporter
+          image: prom/blackbox-exporter:v0.30.0
+          args:
+            - --config.file=/etc/blackbox/blackbox.yml
+          ports:
+            - name: http
+              containerPort: 9115
+          securityContext:
+            # ICMP probes need a raw socket
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+              add: [NET_RAW]
+          readinessProbe:
+            httpGet:
+              path: /-/healthy
+              port: http
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/blackbox
+      volumes:
+        - name: config
+          configMap:
+            name: blackbox-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: blackbox-exporter
+spec:
+  selector:
+    app: blackbox-exporter
+  ports:
+    - name: http
+      port: 9115
+      targetPort: http
+---
+# SNMP: the image's bundled /etc/snmp_exporter/snmp.yml provides the modules
+# (system, if_mib, arista_sw, hrDevice, hrStorage, printer_mib, ...); this
+# second file only adds credentials. snmp_exporter merges multiple files.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: snmp-auth
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: bitwarden-login
+    kind: ClusterSecretStore
+  target:
+    name: snmp-auth
+    creationPolicy: Owner
+  data:
+    - secretKey: ARISTA_SNMP_AUTH
+      remoteRef:
+        key: 42486cc4-49e7-4359-be07-b5240051eeb4
+        property: password
+    - secretKey: ARISTA_SNMP_PRIV
+      remoteRef:
+        key: 42486cc4-49e7-4359-be07-b5240051eeb4
+        property: priv
+      sourceRef:
+        storeRef:
+          name: bitwarden-fields
+          kind: ClusterSecretStore
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: snmp-auths
+data:
+  auths.yml: |
+    auths:
+      arista_v3:
+        version: 3
+        username: prometheus
+        security_level: authPriv
+        auth_protocol: SHA256
+        password: ${ARISTA_SNMP_AUTH}
+        priv_protocol: AES
+        priv_password: ${ARISTA_SNMP_PRIV}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: snmp-exporter
+  labels:
+    app: snmp-exporter
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: snmp-exporter
+  template:
+    metadata:
+      labels:
+        app: snmp-exporter
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+      containers:
+        - name: snmp-exporter
+          image: prom/snmp-exporter:v0.31.0
+          args:
+            - --config.file=/etc/snmp_exporter/snmp.yml
+            - --config.file=/etc/snmp-auths/auths.yml
+            - --config.expand-environment-variables
+            - --snmp.module-concurrency=4
+          envFrom:
+            - secretRef:
+                name: snmp-auth
+          ports:
+            - name: http
+              containerPort: 9116
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: auths
+              mountPath: /etc/snmp-auths
+      volumes:
+        - name: auths
+          configMap:
+            name: snmp-auths
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: snmp-exporter
+spec:
+  selector:
+    app: snmp-exporter
+  ports:
+    - name: http
+      port: 9116
+      targetPort: http
+---
+# Proxmox VE: read-only PVEAuditor token emily@pam!prometheus (privsep) on the
+# pve2/pve3/pve4 cluster.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: pve-exporter
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: bitwarden-login
+    kind: ClusterSecretStore
+  target:
+    name: pve-exporter
+    creationPolicy: Owner
+    template:
+      type: Opaque
+      data:
+        pve.yml: |
+          default:
+            user: emily@pam
+            token_name: prometheus
+            token_value: "{{ .token }}"
+            verify_ssl: false
+  data:
+    - secretKey: token
+      remoteRef:
+        key: da4ece88-0f89-4223-b962-b524004cff33
+        property: password
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pve-exporter
+  labels:
+    app: pve-exporter
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: pve-exporter
+  template:
+    metadata:
+      labels:
+        app: pve-exporter
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+      containers:
+        - name: pve-exporter
+          image: prompve/prometheus-pve-exporter:3.12.0
+          args:
+            - --config.file=/etc/pve/pve.yml
+          ports:
+            - name: http
+              containerPort: 9221
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/pve
+              readOnly: true
+      volumes:
+        - name: config
+          secret:
+            secretName: pve-exporter
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pve-exporter
+spec:
+  selector:
+    app: pve-exporter
+  ports:
+    - name: http
+      port: 9221
+      targetPort: http

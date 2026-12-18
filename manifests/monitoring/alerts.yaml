@@ -1,86 +1,442 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: prometheus-alerts
+  name: prometheus-rules
 data:
-  alerts.yml: |
+  hosts.yml: |
     groups:
-      - name: host_health
+      - name: host-availability
         rules:
           - alert: HostDown
             expr: up{job="node"} == 0
-            for: 2m
-            labels:
-              severity: critical
+            for: 3m
+            labels: {severity: critical}
             annotations:
-              summary: "Host {{ $labels.instance }} is unreachable"
-              description: "Node exporter on {{ $labels.instance }} has been unreachable for more than 2 minutes."
-
-          - alert: HighCPULoad
-            expr: 100 - (avg by(instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 90
+              summary: "{{ $labels.instance }} is unreachable"
+              description: "node_exporter on {{ $labels.instance }} has not answered for 3 minutes."
+          - alert: HostRebooted
+            expr: (time() - node_boot_time_seconds) < 600
+            labels: {severity: info}
+            annotations:
+              summary: "{{ $labels.instance }} rebooted {{ $value | humanizeDuration }} ago"
+          - alert: ExporterDown
+            expr: up{job=~"systemd|ping|smartctl|nginx|postgres|mysql|bind|fail2ban|haproxy|gitea|immich|grafana|nixbot|truenas|pve|snmp-.*|unifi|etcd"} == 0
             for: 10m
-            labels:
-              severity: warning
+            labels: {severity: warning}
             annotations:
-              summary: "High CPU on {{ $labels.instance }}"
-              description: "CPU usage on {{ $labels.instance }} has been above 90% for 10 minutes (current: {{ $value | printf \"%.1f\" }}%)."
+              summary: "{{ $labels.job }} metrics on {{ $labels.instance }} are down"
 
-          - alert: LowDiskSpace
-            expr: (node_filesystem_avail_bytes{mountpoint="/",fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{mountpoint="/",fstype!~"tmpfs|overlay"}) * 100 < 10
-            for: 5m
-            labels:
-              severity: warning
-            annotations:
-              summary: "Low disk space on {{ $labels.instance }}"
-              description: "Filesystem {{ $labels.mountpoint }} on {{ $labels.instance }} has less than 10% free ({{ $value | printf \"%.1f\" }}% remaining)."
-
-          - alert: CriticalDiskSpace
-            expr: (node_filesystem_avail_bytes{mountpoint="/",fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{mountpoint="/",fstype!~"tmpfs|overlay"}) * 100 < 5
-            for: 2m
-            labels:
-              severity: critical
-            annotations:
-              summary: "Critical disk space on {{ $labels.instance }}"
-              description: "Filesystem {{ $labels.mountpoint }} on {{ $labels.instance }} has less than 5% free ({{ $value | printf \"%.1f\" }}% remaining)."
-
-          - alert: HighMemoryUsage
-            expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 90
-            for: 10m
-            labels:
-              severity: warning
-            annotations:
-              summary: "High memory usage on {{ $labels.instance }}"
-              description: "Memory usage on {{ $labels.instance }} is above 90% for 10 minutes (current: {{ $value | printf \"%.1f\" }}%)."
-
-      - name: backup_health
+      - name: host-resources
         rules:
-          - alert: ResticBackupStaleness
-            # restic_last_run_success{repository=...} is exported by the prometheus graphite bridge from nas1
-            # Alert if any backup job hasn't succeeded in the last 26 hours
-            expr: time() - restic_last_success_timestamp_seconds > 93600
-            for: 0m
-            labels:
-              severity: warning
-            annotations:
-              summary: "Backup stale for {{ $labels.repository }}"
-              description: "Restic backup job '{{ $labels.repository }}' has not succeeded in over 26 hours."
+          - record: instance:cpu_utilisation:ratio
+            expr: 1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m]))
+          - record: instance:memory_utilisation:ratio
+            expr: 1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes
+          - record: instance:load_per_core:ratio
+            expr: node_load15 / on (instance) count by (instance) (node_cpu_seconds_total{mode="idle"})
 
+          - alert: HighCPU
+            expr: instance:cpu_utilisation:ratio > 0.90
+            for: 15m
+            labels: {severity: warning}
+            annotations:
+              summary: "CPU on {{ $labels.instance }} at {{ $value | humanizePercentage }} for 15m"
+          - alert: HighLoad
+            expr: instance:load_per_core:ratio > 2
+            for: 15m
+            labels: {severity: warning}
+            annotations:
+              summary: "15m load on {{ $labels.instance }} is {{ $value | printf \"%.1f\" }}x its core count"
+          - alert: HighMemory
+            expr: instance:memory_utilisation:ratio > 0.90
+            for: 10m
+            labels: {severity: warning}
+            annotations:
+              summary: "Memory on {{ $labels.instance }} at {{ $value | humanizePercentage }}"
+          - alert: CriticalMemory
+            expr: instance:memory_utilisation:ratio > 0.97
+            for: 5m
+            labels: {severity: critical}
+            annotations:
+              summary: "Memory on {{ $labels.instance }} at {{ $value | humanizePercentage }} -- OOM imminent"
+          - alert: OOMKill
+            expr: increase(node_vmstat_oom_kill[15m]) > 0
+            labels: {severity: warning}
+            annotations:
+              summary: "OOM killer fired on {{ $labels.instance }} ({{ $value | printf \"%.0f\" }} in 15m)"
+          - alert: SwapThrashing
+            expr: rate(node_vmstat_pswpin[5m]) + rate(node_vmstat_pswpout[5m]) > 500
+            for: 10m
+            labels: {severity: warning}
+            annotations:
+              summary: "{{ $labels.instance }} is swapping heavily ({{ $value | printf \"%.0f\" }} pages/s)"
+
+      - name: host-disks
+        rules:
+          - alert: DiskSpaceLow
+            expr: |
+              (node_filesystem_avail_bytes{fstype!~"tmpfs|ramfs|overlay|squashfs|nsfs|fuse.*",mountpoint!~"/nix/store|/run.*|/var/lib/kubelet.*|/var/lib/rancher.*"}
+               / node_filesystem_size_bytes) < 0.10
+              and node_filesystem_readonly == 0
+            for: 10m
+            labels: {severity: warning}
+            annotations:
+              summary: "{{ $labels.instance }}:{{ $labels.mountpoint }} has {{ $value | humanizePercentage }} free"
+          - alert: DiskSpaceCritical
+            expr: |
+              (node_filesystem_avail_bytes{fstype!~"tmpfs|ramfs|overlay|squashfs|nsfs|fuse.*",mountpoint!~"/nix/store|/run.*|/var/lib/kubelet.*|/var/lib/rancher.*"}
+               / node_filesystem_size_bytes) < 0.05
+              and node_filesystem_readonly == 0
+            for: 5m
+            labels: {severity: critical}
+            annotations:
+              summary: "{{ $labels.instance }}:{{ $labels.mountpoint }} has only {{ $value | humanizePercentage }} free"
+          - alert: DiskWillFillIn24h
+            expr: |
+              predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|ramfs|overlay|squashfs|nsfs|fuse.*",mountpoint!~"/nix/store|/run.*|/var/lib/kubelet.*|/var/lib/rancher.*"}[6h], 86400) < 0
+              and (node_filesystem_avail_bytes / node_filesystem_size_bytes) < 0.25
+              and node_filesystem_readonly == 0
+            for: 30m
+            labels: {severity: warning}
+            annotations:
+              summary: "{{ $labels.instance }}:{{ $labels.mountpoint }} is on track to fill within 24h"
+          - alert: InodesLow
+            expr: node_filesystem_files_free{fstype=~"ext4|xfs"} / node_filesystem_files < 0.10
+            for: 15m
+            labels: {severity: warning}
+            annotations:
+              summary: "{{ $labels.instance }}:{{ $labels.mountpoint }} has {{ $value | humanizePercentage }} inodes free"
+          - alert: FilesystemReadOnly
+            expr: node_filesystem_readonly{fstype=~"ext4|xfs|btrfs|vfat"} == 1 and on (instance, mountpoint) node_filesystem_size_bytes > 1e9
+            for: 5m
+            labels: {severity: critical}
+            annotations:
+              summary: "{{ $labels.instance }}:{{ $labels.mountpoint }} went read-only"
+          - alert: DiskIOSaturated
+            expr: rate(node_disk_io_time_seconds_total{device!~"dm-.*|loop.*|sr.*"}[10m]) > 0.95
+            for: 30m
+            labels: {severity: warning}
+            annotations:
+              summary: "{{ $labels.instance }} disk {{ $labels.device }} is {{ $value | humanizePercentage }} busy"
+          - alert: SmartUnhealthy
+            expr: smartctl_device_smart_status == 0
+            labels: {severity: critical}
+            annotations:
+              summary: "SMART reports {{ $labels.device }} on {{ $labels.instance }} as FAILING"
+          - alert: SmartReallocatedSectors
+            expr: increase(smartctl_device_attribute{attribute_name=~"Reallocated_Sector_Ct|Current_Pending_Sector|Offline_Uncorrectable",attribute_value_type="raw"}[24h]) > 0
+            labels: {severity: warning}
+            annotations:
+              summary: "{{ $labels.device }} on {{ $labels.instance }}: {{ $labels.attribute_name }} increased"
+          - alert: NvmeWearHigh
+            expr: smartctl_device_percentage_used > 85
+            labels: {severity: warning}
+            annotations:
+              summary: "NVMe {{ $labels.device }} on {{ $labels.instance }} is {{ $value }}% worn"
+          - alert: DiskTemperatureHigh
+            expr: smartctl_device_temperature{temperature_type="current"} > 60
+            for: 15m
+            labels: {severity: warning}
+            annotations:
+              summary: "{{ $labels.device }} on {{ $labels.instance }} at {{ $value }}°C"
+
+      - name: host-misc
+        rules:
+          - alert: SystemdUnitFailed
+            expr: systemd_unit_state{state="failed"} == 1
+            for: 10m
+            labels: {severity: warning}
+            annotations:
+              summary: "{{ $labels.name }} failed on {{ $labels.instance }}"
+          - alert: ClockSkew
+            expr: abs(node_timex_offset_seconds) > 0.5
+            for: 10m
+            labels: {severity: warning}
+            annotations:
+              summary: "Clock on {{ $labels.instance }} is off by {{ $value | humanizeDuration }}"
+          - alert: HostTemperatureHigh
+            expr: node_hwmon_temp_celsius > 90
+            for: 10m
+            labels: {severity: warning}
+            annotations:
+              summary: "{{ $labels.chip }}/{{ $labels.sensor }} on {{ $labels.instance }} at {{ $value }}°C"
+          - alert: NetworkInterfaceErrors
+            expr: rate(node_network_receive_errs_total[10m]) + rate(node_network_transmit_errs_total[10m]) > 1
+            for: 15m
+            labels: {severity: warning}
+            annotations:
+              summary: "{{ $labels.device }} on {{ $labels.instance }} has {{ $value | printf \"%.1f\" }} errors/s"
+          - alert: PingPeerLoss
+            expr: ping_loss_ratio > 0.2
+            for: 10m
+            labels: {severity: warning}
+            annotations:
+              summary: "{{ $labels.instance }} losing {{ $value | humanizePercentage }} of pings to {{ $labels.target }}"
+
+  services.yml: |
+    groups:
+      - name: probes
+        rules:
+          - alert: ApplianceUnreachable
+            expr: probe_success{job="icmp"} == 0
+            for: 5m
+            labels: {severity: critical}
+            annotations:
+              summary: "{{ $labels.name }} ({{ $labels.instance }}) does not answer ping"
+          - alert: WebEndpointDown
+            expr: probe_success{job=~"http-.*"} == 0
+            for: 5m
+            labels: {severity: critical}
+            annotations:
+              summary: "{{ $labels.instance }} is down"
+          - alert: TLSCertExpiringSoon
+            expr: (probe_ssl_earliest_cert_expiry - time()) / 86400 < 14
+            for: 1h
+            labels: {severity: warning}
+            annotations:
+              summary: "TLS cert for {{ $labels.instance }} expires in {{ $value | printf \"%.0f\" }} days"
+          - alert: TLSCertExpiryCritical
+            expr: (probe_ssl_earliest_cert_expiry - time()) / 86400 < 3
+            labels: {severity: critical}
+            annotations:
+              summary: "TLS cert for {{ $labels.instance }} expires in {{ $value | printf \"%.1f\" }} days"
+          - alert: DNSResolutionFailing
+            expr: probe_success{job="dns"} == 0
+            for: 3m
+            labels: {severity: critical}
+            annotations:
+              summary: "BIND on genesis is not resolving LAN names"
+
+      - name: databases
+        rules:
+          - alert: PostgresDown
+            expr: pg_up == 0
+            for: 3m
+            labels: {severity: critical}
+            annotations:
+              summary: "PostgreSQL on {{ $labels.instance }} is down"
+          - alert: PostgresTooManyConnections
+            expr: sum by (instance) (pg_stat_activity_count) / on (instance) pg_settings_max_connections > 0.8
+            for: 10m
+            labels: {severity: warning}
+            annotations:
+              summary: "PostgreSQL on {{ $labels.instance }} at {{ $value | humanizePercentage }} of max_connections"
+          - alert: PostgresDeadlocks
+            expr: increase(pg_stat_database_deadlocks[30m]) > 3
+            labels: {severity: warning}
+            annotations:
+              summary: "{{ $value | printf \"%.0f\" }} deadlocks in {{ $labels.datname }} on {{ $labels.instance }}"
+          - alert: MySQLDown
+            expr: mysql_up == 0
+            for: 3m
+            labels: {severity: critical}
+            annotations:
+              summary: "MariaDB on {{ $labels.instance }} is down"
+
+      - name: web
+        rules:
+          - alert: NginxDown
+            expr: nginx_up == 0
+            for: 3m
+            labels: {severity: critical}
+            annotations:
+              summary: "nginx on {{ $labels.instance }} is down"
+          - alert: HaproxyBackendDown
+            expr: haproxy_backend_status{state="UP"} == 0
+            for: 3m
+            labels: {severity: critical}
+            annotations:
+              summary: "HAProxy backend {{ $labels.proxy }} on linode is down"
+          - alert: HaproxyHigh5xx
+            expr: |
+              sum by (proxy) (rate(haproxy_backend_http_responses_total{code="5xx"}[5m]))
+              / sum by (proxy) (rate(haproxy_backend_http_responses_total[5m])) > 0.10
+            for: 10m
+            labels: {severity: warning}
+            annotations:
+              summary: "{{ $labels.proxy }} returning {{ $value | humanizePercentage }} 5xx"
+
+      - name: backups
+        rules:
+          - alert: ResticBackupStale
+            expr: time() - restic_last_success_timestamp_seconds > 93600
+            labels: {severity: warning}
+            annotations:
+              summary: "Restic backup {{ $labels.repository }} has not succeeded in 26h"
+          - alert: BackupJobFailed
+            expr: systemd_unit_state{name=~"restic-backups-.*\\.service|.*-backup\\.service",state="failed"} == 1
+            labels: {severity: warning}
+            annotations:
+              summary: "Backup unit {{ $labels.name }} failed on {{ $labels.instance }}"
+
+      - name: nixbot
+        rules:
+          - alert: NixbotQueueStuck
+            expr: nixbot_builds_oldest_active_age_seconds > 4 * 3600
+            labels: {severity: warning}
+            annotations:
+              summary: "Oldest nixbot build has been running {{ $value | humanizeDuration }}"
+
+  appliances.yml: |
+    groups:
+      - name: proxmox
+        rules:
+          - alert: ProxmoxNodeDown
+            expr: pve_up{id=~"node/.*"} == 0
+            for: 3m
+            labels: {severity: critical}
+            annotations:
+              summary: "Proxmox {{ $labels.id }} is down"
+          - alert: ProxmoxGuestDown
+            expr: pve_up{id=~"(qemu|lxc)/.*"} == 0 and on (id) pve_onboot_status == 1
+            for: 5m
+            labels: {severity: warning}
+            annotations:
+              summary: "Proxmox guest {{ $labels.id }} (set to start on boot) is not running"
+          - alert: ProxmoxStorageFull
+            expr: pve_disk_usage_bytes{id=~"storage/.*"} / pve_disk_size_bytes > 0.90 and pve_disk_size_bytes > 0
+            for: 15m
+            labels: {severity: warning}
+            annotations:
+              summary: "Proxmox {{ $labels.id }} is {{ $value | humanizePercentage }} full"
+          - alert: ProxmoxNodeMemoryHigh
+            expr: pve_memory_usage_bytes{id=~"node/.*"} / pve_memory_size_bytes > 0.92
+            for: 15m
+            labels: {severity: warning}
+            annotations:
+              summary: "Proxmox {{ $labels.id }} memory at {{ $value | humanizePercentage }}"
+
+      - name: truenas
+        rules:
+          - alert: TrueNASMetricsStale
+            expr: absent_over_time(scale_nas1_system_uptime_uptime[15m])
+            labels: {severity: warning}
+            annotations:
+              summary: "nas1 has stopped pushing graphite metrics to hosea"
+          - alert: TrueNASMemoryHigh
+            expr: 1 - scale_nas1_truenas_meminfo_available_available / scale_nas1_truenas_meminfo_total_total > 0.95
+            for: 15m
+            labels: {severity: warning}
+            annotations:
+              summary: "nas1 memory at {{ $value | humanizePercentage }}"
+          - alert: TrueNASCPUTemperatureHigh
+            expr: scale_nas1_cputemp_temperatures_cpu > 85
+            for: 10m
+            labels: {severity: warning}
+            annotations:
+              summary: "nas1 CPU at {{ $value }}°C"
+
+      - name: network
+        rules:
+          - alert: SwitchPortErrors
+            expr: rate(ifInErrors{job="snmp-arista"}[10m]) + rate(ifOutErrors{job="snmp-arista"}[10m]) > 1
+            for: 15m
+            labels: {severity: warning}
+            annotations:
+              summary: "Arista {{ $labels.ifName }} has {{ $value | printf \"%.1f\" }} errors/s"
+          - alert: SwitchPortFlapping
+            expr: changes(ifOperStatus{job="snmp-arista"}[30m]) > 4
+            labels: {severity: warning}
+            annotations:
+              summary: "Arista {{ $labels.ifName }} changed state {{ $value }} times in 30m"
+          - alert: UnifiDeviceOffline
+            expr: unpoller_device_info and on (name) unpoller_device_uptime_seconds == 0
+            for: 10m
+            labels: {severity: warning}
+            annotations:
+              summary: "UniFi device {{ $labels.name }} is offline"
+          - alert: PrinterTonerLow
+            expr: prtMarkerSuppliesLevel{job="snmp-printer"} / prtMarkerSuppliesMaxCapacity < 0.10 and prtMarkerSuppliesLevel >= 0
+            for: 1h
+            labels: {severity: info}
+            annotations:
+              summary: "Printer supply {{ $labels.prtMarkerSuppliesDescription }} at {{ $value | humanizePercentage }}"
+
+  kubernetes.yml: |
+    groups:
       - name: kubernetes
         rules:
-          - alert: PodCrashLooping
-            expr: rate(kube_pod_container_status_restarts_total[15m]) * 60 * 15 > 0
+          - alert: KubeNodeNotReady
+            expr: kube_node_status_condition{condition="Ready",status="true"} == 0
             for: 5m
-            labels:
-              severity: warning
+            labels: {severity: critical}
             annotations:
-              summary: "Pod {{ $labels.namespace }}/{{ $labels.pod }} is crash-looping"
-              description: "Pod {{ $labels.pod }} in namespace {{ $labels.namespace }} has restarted {{ $value | printf \"%.0f\" }} times in the last 15 minutes."
+              summary: "k3s node {{ $labels.node }} is NotReady"
+          - alert: KubePodCrashLooping
+            expr: increase(kube_pod_container_status_restarts_total[30m]) > 3
+            labels: {severity: warning}
+            annotations:
+              summary: "{{ $labels.namespace }}/{{ $labels.pod }} restarted {{ $value | printf \"%.0f\" }} times in 30m"
+          - alert: KubePodNotReady
+            expr: sum by (namespace, pod) (kube_pod_status_phase{phase=~"Pending|Unknown|Failed"}) > 0
+            for: 15m
+            labels: {severity: warning}
+            annotations:
+              summary: "{{ $labels.namespace }}/{{ $labels.pod }} not running for 15m"
+          - alert: KubeDeploymentUnavailable
+            expr: kube_deployment_status_replicas_available < kube_deployment_spec_replicas
+            for: 15m
+            labels: {severity: warning}
+            annotations:
+              summary: "{{ $labels.namespace }}/{{ $labels.deployment }} has {{ $value }} available replicas"
+          - alert: KubePVCFilling
+            expr: kubelet_volume_stats_available_bytes / kubelet_volume_stats_capacity_bytes < 0.10
+            for: 15m
+            labels: {severity: warning}
+            annotations:
+              summary: "PVC {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} has {{ $value | humanizePercentage }} free"
+          - alert: EtcdNoLeader
+            expr: etcd_server_has_leader == 0
+            for: 1m
+            labels: {severity: critical}
+            annotations:
+              summary: "etcd on {{ $labels.instance }} has no leader"
+          - alert: EtcdHighFsyncLatency
+            expr: histogram_quantile(0.99, rate(etcd_disk_wal_fsync_duration_seconds_bucket[10m])) > 0.5
+            for: 15m
+            labels: {severity: warning}
+            annotations:
+              summary: "etcd WAL fsync p99 on {{ $labels.instance }} is {{ $value | humanizeDuration }}"
+          - alert: LonghornVolumeDegraded
+            expr: longhorn_volume_robustness == 2
+            for: 15m
+            labels: {severity: warning}
+            annotations:
+              summary: "Longhorn volume {{ $labels.volume }} is degraded"
+          - alert: LonghornVolumeFaulted
+            expr: longhorn_volume_robustness == 3
+            labels: {severity: critical}
+            annotations:
+              summary: "Longhorn volume {{ $labels.volume }} is FAULTED"
+          - alert: LonghornDiskFilling
+            expr: longhorn_disk_usage_bytes / longhorn_disk_capacity_bytes > 0.85
+            for: 30m
+            labels: {severity: warning}
+            annotations:
+              summary: "Longhorn disk {{ $labels.disk }} on {{ $labels.node }} is {{ $value | humanizePercentage }} full"
 
-          - alert: PodNotReady
-            expr: kube_pod_status_ready{condition="true"} == 0
-            for: 10m
-            labels:
-              severity: warning
+  meta.yml: |
+    groups:
+      - name: monitoring-meta
+        rules:
+          - alert: PrometheusTSDBFilling
+            expr: prometheus_tsdb_storage_blocks_bytes / (450 * 1024 * 1024 * 1024) > 0.9
+            labels: {severity: info}
             annotations:
-              summary: "Pod {{ $labels.namespace }}/{{ $labels.pod }} not ready"
-              description: "Pod {{ $labels.pod }} in namespace {{ $labels.namespace }} has not been ready for more than 10 minutes."
+              summary: "Prometheus TSDB is at {{ $value | humanizePercentage }} of its 450GB retention cap (oldest data now being dropped)"
+          - alert: PrometheusRuleFailures
+            expr: increase(prometheus_rule_evaluation_failures_total[15m]) > 0
+            labels: {severity: warning}
+            annotations:
+              summary: "Prometheus rule group {{ $labels.rule_group }} is failing"
+          - alert: AlertmanagerNotificationsFailing
+            expr: rate(alertmanager_notifications_failed_total[10m]) > 0
+            for: 10m
+            labels: {severity: critical}
+            annotations:
+              summary: "Alertmanager cannot deliver to {{ $labels.integration }} -- Matrix alerts are broken"
+          - alert: Watchdog
+            expr: vector(1)
+            labels: {severity: none}
+            annotations:
+              summary: "Always firing; proves the alerting pipeline works (routed to null)"

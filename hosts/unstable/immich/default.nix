@@ -45,6 +45,10 @@ in
   #      manifests/kustomization.yaml.
 
   greg = {
+    metrics.extraPorts = [
+      8081 # immich api metrics
+      8082 # immich microservices metrics
+    ];
     home = true;
     nebula.enable = true;
     proxies =
@@ -104,6 +108,8 @@ in
       port = 2283;
       machine-learning.enable = true;
       mediaLocation = "/data";
+      # Prometheus metrics: API on 8081, microservices on 8082
+      environment.IMMICH_TELEMETRY_INCLUDE = "all";
     };
 
     openssh = {
