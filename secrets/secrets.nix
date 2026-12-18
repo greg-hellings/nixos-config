@@ -108,7 +108,6 @@ in
   "nebula/jeremiah.key.age".publicKeys = everyone;
   "nebula/kuma.key.age".publicKeys = everyone;
   "nebula/linode.key.age".publicKeys = everyone;
-  "nebula/matrix.key.age".publicKeys = everyone;
   "nebula/money.key.age".publicKeys = everyone;
   "nebula/zeke.key.age".publicKeys = everyone;
 
@@ -126,7 +125,6 @@ in
   "nix-farm/ci-immich.key.age".publicKeys = everyone;
   "nix-farm/ci-kuma.key.age".publicKeys = everyone;
   "nix-farm/ci-linode.key.age".publicKeys = everyone;
-  "nix-farm/ci-matrix.key.age".publicKeys = everyone;
   "nix-farm/ci-money.key.age".publicKeys = everyone;
 
   # Custom files

@@ -112,13 +112,6 @@
       "external": true,
       "system": "aarch64-darwin"
     },
-    "matrix": {
-      "ip": "10.42.1.22",
-      "pubkey": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDStCsrYLhgoCQvL1OUNGtibpzSbvamz0TN3f96NXuOj",
-      "system": "x86_64-linux",
-      "tags": ["server"],
-      "nebulaIp": "10.157.0.13"
-    },
     "money": {
       "connectAddr": "10.42.1.20",
       "ip": "10.42.1.20",
