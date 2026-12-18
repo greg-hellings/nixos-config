@@ -480,6 +480,26 @@ in
           # race a fail2ban tail mid-rotation).
           postrotate = "${pkgs.systemd}/bin/systemctl kill -s HUP syslog.service";
         };
+        # rsyslogd's stock catch-all (`*.*;mail.none;local1.none
+        # -/var/log/messages`, plus the warn/err/crit -> /var/log/warn rule)
+        # from services.rsyslogd.defaultConfig was never rotated, so
+        # /var/log/messages grew unbounded (~15 GB since Aug 2026, about
+        # half the disk). Rotate it weekly, or sooner via maxsize since
+        # logrotate.timer fires hourly, keep 4 compressed generations, and
+        # HUP rsyslogd once (sharedscripts) so it reopens both files.
+        syslog = {
+          enable = true;
+          files = [
+            "/var/log/messages"
+            "/var/log/warn"
+          ];
+          frequency = "weekly";
+          maxsize = "500M";
+          rotate = 4;
+          compress = true;
+          sharedscripts = true;
+          postrotate = "${pkgs.systemd}/bin/systemctl kill -s HUP syslog.service";
+        };
         postgresBackup = {
           enable = true;
           files = "${config.services.postgresqlBackup.location}/*.gz";
