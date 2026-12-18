@@ -550,7 +550,7 @@ d.ts("Port traffic out", [('rate(ifHCOutOctets{job="snmp-arista"}[5m]) * 8 * on 
 d.ts("Errors & discards", [('rate(ifInErrors{job="snmp-arista"}[5m]) > 0', "{{ifName}} in err"),
                            ('rate(ifOutErrors{job="snmp-arista"}[5m]) > 0', "{{ifName}} out err"),
                            ('rate(ifInDiscards{job="snmp-arista"}[5m]) > 0', "{{ifName}} in discard")], unit="pps")
-d.ts("Optic Rx power", [('ddmStatusRxPow{job="snmp-arista"}', "{{ddmIndex}}")], unit="dBm")
+d.ts("Optic Rx power", [('ddmStatusRxPow{job="snmp-arista"}', "{{ifAlias}} (if {{ifIndex}})")], unit="dBm")
 d.row("UniFi (unpoller)")
 d.stat("Devices", 'count(unpoller_device_uptime_seconds) or vector(0)', opts={"colorMode": "none"})
 d.stat("WiFi clients", 'count(unpoller_client_uptime_seconds{wired="false"}) or vector(0)', opts={"colorMode": "none"})

@@ -567,7 +567,7 @@
       "uid": "prometheus"
      },
      "expr": "ddmStatusRxPow{job=\"snmp-arista\"}",
-     "legendFormat": "{{ddmIndex}}",
+     "legendFormat": "{{ifAlias}} (if {{ifIndex}})",
      "refId": "A"
     }
    ],
