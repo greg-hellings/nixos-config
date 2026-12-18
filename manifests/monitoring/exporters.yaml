@@ -295,10 +295,17 @@ spec:
             - name: config
               mountPath: /etc/pve
               readOnly: true
+            # gunicorn needs a writable tmp dir (root fs is read-only)
+            - name: tmp
+              mountPath: /tmp
       volumes:
         - name: config
           secret:
             secretName: pve-exporter
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 16Mi
 ---
 apiVersion: v1
 kind: Service

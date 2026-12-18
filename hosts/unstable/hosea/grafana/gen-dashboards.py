@@ -313,7 +313,7 @@ d.ts("Errors & drops", [(f'rate(node_network_receive_errs_total{{{I},{NIC}}}[5m]
                         (f'rate(node_network_receive_drop_total{{{I},{NIC}}}[5m])', "{{device}} rx drop")], unit="pps")
 d.ts("TCP connections", [(f'node_netstat_Tcp_CurrEstab{{{I}}}', "established"),
                          (f'node_tcp_connection_states{{{I},state="time_wait"}}', "time_wait")])
-d.ts("Ping to peers", [(f'ping_rtt_mean_seconds{{{I}}}', "{{target}}")], unit="s")
+d.ts("Ping to peers", [(f'ping_rtt_mean_seconds{{{I},ip_version="4"}}', "{{target}}")], unit="s")
 dashboards.append((d, "Homelab"))
 
 # ==========================================================================

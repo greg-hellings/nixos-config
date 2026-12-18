@@ -2290,7 +2290,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "ping_rtt_mean_seconds{instance=\"$instance\"}",
+     "expr": "ping_rtt_mean_seconds{instance=\"$instance\",ip_version=\"4\"}",
      "legendFormat": "{{target}}",
      "refId": "A"
     }

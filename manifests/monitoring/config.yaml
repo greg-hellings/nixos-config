@@ -462,27 +462,6 @@ data:
           "honor_labels": true
         },
         {
-          "job_name": "restic_backups",
-          "scheme": "https",
-          "tls_config": {
-            "insecure_skip_verify": true
-          },
-          "basic_auth": {
-            "username_file": "/etc/prometheus/secrets/restic/username",
-            "password_file": "/etc/prometheus/secrets/restic/password"
-          },
-          "static_configs": [
-            {
-              "targets": [
-                "nas1.thehellings.lan:30248"
-              ],
-              "labels": {
-                "instance": "nas1"
-              }
-            }
-          ]
-        },
-        {
           "job_name": "pve",
           "metrics_path": "/pve",
           "params": {
@@ -505,14 +484,6 @@ data:
               ],
               "labels": {
                 "pve_cluster": "cluster1"
-              }
-            },
-            {
-              "targets": [
-                "pve1.thehellings.lan"
-              ],
-              "labels": {
-                "pve_cluster": "pve1"
               }
             }
           ],
@@ -937,8 +908,8 @@ data:
           "static_configs": [
             {
               "targets": [
-                "http://grafana.thehellings.lan/api/health",
-                "http://jellyfin.thehellings.lan/health",
+                "http://hosea.thehellings.lan:3001/api/health",
+                "http://hosea.thehellings.lan:8096/health",
                 "http://kuma.thehellings.lan/",
                 "http://matrix.k3s.thehellings.lan/_matrix/client/versions"
               ],
