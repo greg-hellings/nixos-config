@@ -3,6 +3,7 @@
 {
   programs.direnv = {
     enable = true;
+    enableNushellIntegration = true;
     nix-direnv.enable = true;
     stdlib = ''
       layout_poetry() {
