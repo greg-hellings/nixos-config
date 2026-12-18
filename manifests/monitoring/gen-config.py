@@ -56,8 +56,8 @@ PUBLIC_SITES = [
     "https://next.thehellings.com/status.php",
 ]
 LAN_SITES = [
-    "http://grafana.thehellings.lan/api/health",
-    "http://jellyfin.thehellings.lan/health",
+    "http://hosea.thehellings.lan:3001/api/health",  # grafana
+    "http://hosea.thehellings.lan:8096/health",      # jellyfin
     "http://kuma.thehellings.lan/",
     "http://matrix.k3s.thehellings.lan/_matrix/client/versions",
 ]
@@ -139,17 +139,9 @@ jobs = [
     # ---- Appliances -------------------------------------------------------
     # TrueNAS SCALE pushes graphite to hosea's graphite exporter
     static("truenas", ["hosea"], 9108, honor_labels=True),
-    {
-        "job_name": "restic_backups",
-        "scheme": "https",
-        "tls_config": {"insecure_skip_verify": True},
-        "basic_auth": {
-            "username_file": "/etc/prometheus/secrets/restic/username",
-            "password_file": "/etc/prometheus/secrets/restic/password",
-        },
-        "static_configs": [{"targets": ["nas1.thehellings.lan:30248"],
-                            "labels": {"instance": "nas1"}}],
-    },
+    # restic rest-server on nas1:30248 is plain HTTP and returns 404 on
+    # /metrics (started without --prometheus). Re-add a job here once that
+    # flag is enabled in the TrueNAS app (credentials: restic-credentials).
     {
         # One scrape per PVE cluster (any node answers for all of them)
         "job_name": "pve",
@@ -159,7 +151,9 @@ jobs = [
         "scrape_timeout": "45s",
         "static_configs": [
             {"targets": ["pve2.thehellings.lan"], "labels": {"pve_cluster": "cluster1"}},
-            {"targets": ["pve1.thehellings.lan"], "labels": {"pve_cluster": "pve1"}},
+            # pve1 is standalone (not in cluster1) and has no emily@pam!prometheus
+            # token; add one there (PVEAuditor) and uncomment to scrape it.
+            # {"targets": ["pve1.thehellings.lan"], "labels": {"pve_cluster": "pve1"}},
         ],
         "relabel_configs": [
             {"source_labels": ["__address__"], "target_label": "__param_target"},

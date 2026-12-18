@@ -20,7 +20,7 @@ data:
             annotations:
               summary: "{{ $labels.instance }} rebooted {{ $value | humanizeDuration }} ago"
           - alert: ExporterDown
-            expr: up{job=~"systemd|ping|smartctl|nginx|postgres|mysql|bind|fail2ban|haproxy|gitea|immich|grafana|nixbot|truenas|pve|snmp-.*|unifi|etcd"} == 0
+            expr: up{job=~"systemd|ping|smartctl|nginx|postgres|mysql|bind|fail2ban|haproxy|gitea|immich.*|grafana|nixbot|truenas|pve|snmp-.*|unifi|etcd"} == 0
             for: 10m
             labels: {severity: warning}
             annotations:
@@ -107,7 +107,7 @@ data:
             annotations:
               summary: "{{ $labels.instance }}:{{ $labels.mountpoint }} has {{ $value | humanizePercentage }} inodes free"
           - alert: FilesystemReadOnly
-            expr: node_filesystem_readonly{fstype=~"ext4|xfs|btrfs|vfat"} == 1 and on (instance, mountpoint) node_filesystem_size_bytes > 1e9
+            expr: node_filesystem_readonly{fstype=~"ext4|xfs|btrfs|vfat",mountpoint!~"/nix/store|/boot.*"} == 1 and on (instance, mountpoint) node_filesystem_size_bytes > 1e9
             for: 5m
             labels: {severity: critical}
             annotations:
@@ -167,7 +167,8 @@ data:
             annotations:
               summary: "{{ $labels.device }} on {{ $labels.instance }} has {{ $value | printf \"%.1f\" }} errors/s"
           - alert: PingPeerLoss
-            expr: ping_loss_ratio > 0.2
+            # IPv4 only: the homelab has no IPv6 uplink, so v6 targets always lose
+            expr: ping_loss_ratio{ip_version="4"} > 0.2
             for: 10m
             labels: {severity: warning}
             annotations:
@@ -258,6 +259,7 @@ data:
 
       - name: backups
         rules:
+          # needs rest-server --prometheus on nas1 (currently disabled)
           - alert: ResticBackupStale
             expr: time() - restic_last_success_timestamp_seconds > 93600
             labels: {severity: warning}
