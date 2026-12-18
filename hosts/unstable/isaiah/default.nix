@@ -30,6 +30,7 @@
   };
 
   greg = {
+    metrics.smartctl = true;
     kubernetes = {
       enable = true;
       vipInterface = "enp38s0";

@@ -75,6 +75,7 @@ in
   };
 
   greg = {
+    metrics.smartctl = true;
     gitea-runner = {
       enable = true;
       extraLabels = [ "bare-metal:host" ];

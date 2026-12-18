@@ -135,6 +135,8 @@ in
           SSH_PORT = sshPort;
           SSH_LISTEN_PORT = sshPort;
         };
+        # Prometheus metrics on http://gitea.nebula.thehellings.com:3000/metrics
+        metrics.ENABLED = true;
         session.PROVIDER = "db";
         queue.TYPE = "level";
         repository.ENABLE_PUSH_CREATE_USER = true;

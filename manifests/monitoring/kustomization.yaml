@@ -6,6 +6,8 @@ resources:
   - cluster-role.yaml
   - config.yaml
   - alerts.yaml
+  - exporters.yaml
+  - alertmanager.yaml
   - deployment.yaml
   - service.yaml
   - ingress.yaml

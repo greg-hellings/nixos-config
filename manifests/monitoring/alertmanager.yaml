@@ -1,0 +1,255 @@
+# Alertmanager -> matrix-alertmanager-receiver -> "Homelab Alerts" Matrix room
+# (bot @alerts:thehellings.com, room !5k3Vm3njGWSrGZie:thehellings.com)
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: matrix-alerts
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: bitwarden-login
+    kind: ClusterSecretStore
+  target:
+    name: matrix-alerts
+    creationPolicy: Owner
+  data:
+    - secretKey: MATRIX_ACCESS_TOKEN
+      remoteRef:
+        key: df0cc051-308b-4072-bba7-b5240051ee7f
+        property: password
+    - secretKey: RECEIVER_PASSWORD
+      remoteRef:
+        key: df0cc051-308b-4072-bba7-b5240051ee7f
+        property: receiver_basic_password
+      sourceRef:
+        storeRef:
+          name: bitwarden-fields
+          kind: ClusterSecretStore
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: matrix-receiver-config
+data:
+  config.yml: |
+    http:
+      port: 12345
+      alerts-path-prefix: /alerts
+      metrics-path: /metrics
+      metrics-enabled: true
+      basic-username: alertmanager
+      basic-password: ${RECEIVER_PASSWORD}
+    matrix:
+      homeserver-url: http://dendrite.matrix.svc.cluster.local:8008
+      user-id: "@alerts:thehellings.com"
+      access-token: ${MATRIX_ACCESS_TOKEN}
+      room-mapping:
+        homelab: "!5k3Vm3njGWSrGZie:thehellings.com"
+    templating:
+      external-url-mapping:
+        "http://alertmanager.k3s.thehellings.lan": http://alertmanager.k3s.thehellings.lan
+      generator-url-mapping:
+        "http://prometheus.k3s.thehellings.lan": http://prometheus.k3s.thehellings.lan
+      firing-template: '
+        {{ $color := "orange" }}{{ $icon := "⚠️" }}
+        {{ if eq .Alert.Labels.severity "critical" }}{{ $color = "red" }}{{ $icon = "🚨" }}{{ end }}
+        {{ if eq .Alert.Status "resolved" }}{{ $color = "green" }}{{ $icon = "✅" }}{{ end }}
+        <p>{{ $icon }} <strong><font color="{{ $color }}">{{ .Alert.Status | ToUpper }}</font></strong>
+        <strong>{{ .Alert.Labels.alertname }}</strong>
+        {{ if .Alert.Labels.severity }}[{{ .Alert.Labels.severity }}]{{ end }}
+        {{ if .Alert.Labels.instance }}on <code>{{ .Alert.Labels.instance }}</code>{{ end }}<br/>
+        {{ if .Alert.Annotations.summary }}{{ .Alert.Annotations.summary }}<br/>{{ end }}
+        {{ if .Alert.Annotations.description }}<em>{{ .Alert.Annotations.description }}</em><br/>{{ end }}
+        <a href="{{ .GeneratorURL }}">Prometheus</a> |
+        <a href="http://grafana.thehellings.lan/d/homelab-overview">Grafana</a>
+        </p>'
+      resolved-template: '
+        <p>✅ <strong><font color="green">RESOLVED</font></strong>
+        <strong>{{ .Alert.Labels.alertname }}</strong>
+        {{ if .Alert.Labels.instance }}on <code>{{ .Alert.Labels.instance }}</code>{{ end }}<br/>
+        {{ if .Alert.Annotations.summary }}{{ .Alert.Annotations.summary }}{{ end }}</p>'
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: matrix-alertmanager-receiver
+  labels:
+    app: matrix-alertmanager-receiver
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: matrix-alertmanager-receiver
+  template:
+    metadata:
+      labels:
+        app: matrix-alertmanager-receiver
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+      containers:
+        - name: receiver
+          image: docker.io/metio/matrix-alertmanager-receiver:2026.12.9
+          args:
+            - --config-path=/etc/receiver/config.yml
+          envFrom:
+            - secretRef:
+                name: matrix-alerts
+          ports:
+            - name: http
+              containerPort: 12345
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/receiver
+      volumes:
+        - name: config
+          configMap:
+            name: matrix-receiver-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: matrix-alertmanager-receiver
+spec:
+  selector:
+    app: matrix-alertmanager-receiver
+  ports:
+    - name: http
+      port: 12345
+      targetPort: http
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: alertmanager-config
+data:
+  alertmanager.yml: |
+    route:
+      receiver: matrix
+      group_by: [alertname, instance]
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 12h
+      routes:
+        - matchers: [alertname="Watchdog"]
+          receiver: "null"
+        - matchers: [severity=~"info|none"]
+          receiver: "null"
+        - matchers: [severity="critical"]
+          receiver: matrix
+          repeat_interval: 2h
+    inhibit_rules:
+      # a dead host makes every other alert about it noise
+      - source_matchers: [alertname="HostDown"]
+        target_matchers: [severity=~"warning|critical", alertname!="HostDown"]
+        equal: [instance]
+      - source_matchers: [severity="critical"]
+        target_matchers: [severity="warning"]
+        equal: [alertname, instance]
+    receivers:
+      - name: "null"
+      - name: matrix
+        webhook_configs:
+          - url: http://matrix-alertmanager-receiver.monitoring.svc.cluster.local:12345/alerts/homelab
+            send_resolved: true
+            http_config:
+              basic_auth:
+                username: alertmanager
+                password_file: /etc/alertmanager/secrets/RECEIVER_PASSWORD
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: alertmanager
+  labels:
+    app: alertmanager
+spec:
+  replicas: 1
+  serviceName: alertmanager
+  selector:
+    matchLabels:
+      app: alertmanager
+  template:
+    metadata:
+      labels:
+        app: alertmanager
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        fsGroup: 65534
+      containers:
+        - name: alertmanager
+          image: prom/alertmanager:v0.35.1
+          args:
+            - --config.file=/etc/alertmanager/alertmanager.yml
+            - --storage.path=/alertmanager
+            - --web.external-url=http://alertmanager.k3s.thehellings.lan
+            - --web.route-prefix=/
+            - --cluster.listen-address=
+          ports:
+            - name: http
+              containerPort: 9093
+          readinessProbe:
+            httpGet:
+              path: /-/ready
+              port: http
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/alertmanager/alertmanager.yml
+              subPath: alertmanager.yml
+            - name: secrets
+              mountPath: /etc/alertmanager/secrets
+              readOnly: true
+            - name: data
+              mountPath: /alertmanager
+      volumes:
+        - name: config
+          configMap:
+            name: alertmanager-config
+        - name: secrets
+          secret:
+            secretName: matrix-alerts
+            items:
+              - key: RECEIVER_PASSWORD
+                path: RECEIVER_PASSWORD
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        storageClassName: longhorn-default
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: alertmanager
+spec:
+  selector:
+    app: alertmanager
+  ports:
+    - name: http
+      port: 9093
+      targetPort: http

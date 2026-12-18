@@ -79,6 +79,7 @@ in
           [
             2379
             2380
+            2381 # etcd metrics (scraped by Prometheus)
           ]
       );
       allowedUDPPorts = [ 8472 ];
@@ -95,6 +96,7 @@ in
           "--resolv-conf=/etc/resolv.conf"
           "--node-label node.longhorn.io/create-default-disk=config"
           "--supervisor-metrics=true"
+          "--etcd-expose-metrics=true"
           "--tls-san ${config.networking.hostName}.thehellings.lan"
           "--tls-san ${config.networking.hostName}.nebula.thehellings.com"
           "--tls-san ${keepaliveIp}"
