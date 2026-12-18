@@ -6,5 +6,4 @@ resources:
   - cnpg-system
   - databases
   - matrix
-  - immich
   - monitoring
