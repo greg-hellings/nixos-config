@@ -13,13 +13,14 @@
 # The gateway runs from the upstream flake's NixOS module
 # (services.hermes-agent, see
 # https://hermesagent.com/docs/getting-started/nix-setup) in native mode, as
-# the `hermes-agent` systemd unit. A second instance of the same package runs
-# the `ivr` profile.
+# the `hermes-agent` systemd unit. With `multiplex_profiles: true` in the
+# migrated config.yaml, that one gateway serves every profile under
+# $HERMES_HOME/profiles (currently just emily), so no per-profile units.
 #
 # State: HERMES_HOME = /var/lib/hermes/.hermes. Migrate the old box's
 # /home/hermes/.hermes there:
 #   - the default profile's config.yaml, .env, auth.json, state.db
-#   - profiles/emily and profiles/ivr, both copied as-is
+#   - profiles/emily, copied as-is
 #   - skills, memories, cron and sessions
 # Managed mode blocks `hermes setup`, `config set` and `gateway install`.
 #
@@ -82,12 +83,8 @@ in
   # (http://hermes.thehellings.lan:8644/webhooks/<route>).
   networking.firewall.allowedTCPPorts = [ 8644 ];
 
-  # hermes-agent-ivr chdirs into its profile. Make sure it exists, or the unit
-  # fails with status=200/CHDIR (and switch-to-configuration reports a failed
-  # restart) on a host where the ivr profile hasn't been created yet.
   systemd.tmpfiles.rules = [
-    "d ${hermesHome}/profiles     2770 ${cfg.user} ${cfg.group} - -"
-    "d ${hermesHome}/profiles/ivr 2770 ${cfg.user} ${cfg.group} - -"
+    "d ${hermesHome}/profiles 2770 ${cfg.user} ${cfg.group} - -"
   ];
 
   # uvx/npx-launched MCP servers and agent-installed tools download prebuilt
@@ -138,41 +135,6 @@ in
       RestartPreventExitStatus = 78;
       KillMode = "mixed";
       TimeoutStopSec = 60;
-    };
-
-    # Second gateway for the work profile (ivr). Same package and state dir,
-    # selected with --profile, just like `hermes-gateway-ivr` on the old box.
-    hermes-agent-ivr = {
-      description = "Hermes Agent Gateway (ivr profile)";
-      wantedBy = [ "multi-user.target" ];
-      after = [
-        "network-online.target"
-        "hermes-agent.service"
-      ];
-      wants = [ "network-online.target" ];
-      inherit (config.systemd.services.hermes-agent) path;
-      environment = {
-        HOME = cfg.stateDir;
-        HERMES_HOME = "${hermesHome}/profiles/ivr";
-        HERMES_MANAGED = "true";
-      };
-      serviceConfig = {
-        User = cfg.user;
-        Group = cfg.group;
-        WorkingDirectory = "${hermesHome}/profiles/ivr";
-        ExecStart = "${lib.getExe' config.services.hermes-agent.package "hermes"} --profile ivr gateway";
-        Restart = "always";
-        RestartSec = 5;
-        RestartForceExitStatus = 75;
-        RestartPreventExitStatus = 78;
-        KillMode = "mixed";
-        TimeoutStopSec = 60;
-        UMask = "0007";
-        NoNewPrivileges = true;
-        ProtectSystem = "strict";
-        ReadWritePaths = [ cfg.stateDir ];
-        PrivateTmp = true;
-      };
     };
 
     hermes-dashboard = {
