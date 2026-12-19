@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  metadata,
   modulesPath,
   pkgs,
   top,
@@ -99,6 +100,11 @@ in
     manageNetwork = false;
     privileged = false;
   };
+
+  # The PVE-written eth0.network carries no DNS, so resolved falls back to
+  # 1.1.1.1 and can't resolve LAN names (niks3.nas1.thehellings.lan, the
+  # first substituter). Point it at genesis like the other LAN hosts.
+  networking.nameservers = [ metadata.infra.dns ];
 
   services = {
     hermes-agent = {
