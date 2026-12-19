@@ -40,6 +40,13 @@
       "external": true,
       "system": "aarch64-darwin"
     },
+    "hermes": {
+      "ip": "10.42.1.22",
+      "nebulaIp": "10.157.0.9",
+      "pubkey": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICOQvzgNv94QsmfjeklcTrUYIfSU5n8zqXrfnD0TCPmB",
+      "system": "x86_64-linux",
+      "tags": ["server"]
+    },
     "hosea": {
       "ip": "10.42.1.7",
       "pubkey": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKLIwkTTXA56sUlUjEulXXZRvZy5H4a5ZwgKWLlpkQDz",
@@ -149,13 +156,6 @@
     "ci1": {
       "comment": "Used in GitHub Actions for MacOS builds",
       "nebulaIp": "10.157.0.200"
-    },
-    "hermes": {
-      "ip": "10.42.1.18",
-      "mac": "BC:24:11:E4:72:AB",
-      "nebulaIp": "10.157.0.9",
-      "pubkey": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILFYyzz/9i5rXprCQj9IL1ulrbQ6E9BOSeOcvf4D/b0G",
-      "tags": ["server"]
     },
     "k3s": {
       "aliases": ["*.k3s"],

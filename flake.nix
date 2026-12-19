@@ -19,6 +19,9 @@
       inputs.nixpkgs.follows = "nixunstable";
     };
     flake-parts.url = "github:hercules-ci/flake-parts";
+    # No nixpkgs.follows: hermes' package patches patchelf against its own
+    # pinned nixpkgs (0.19.x) and fails to build on nixunstable's 0.15.
+    hermes.url = "github:NousResearch/hermes-agent";
     hmunstable = {
       url = "github:nix-community/home-manager/master";
       inputs.nixpkgs.follows = "nixunstable";
