@@ -78,6 +78,18 @@ in
 
   nix.settings.sandbox = false;
 
+  # Gitea system webhooks -> the emily profile's webhook platform
+  # (http://hermes.thehellings.lan:8644/webhooks/<route>).
+  networking.firewall.allowedTCPPorts = [ 8644 ];
+
+  # hermes-agent-ivr chdirs into its profile. Make sure it exists, or the unit
+  # fails with status=200/CHDIR (and switch-to-configuration reports a failed
+  # restart) on a host where the ivr profile hasn't been created yet.
+  systemd.tmpfiles.rules = [
+    "d ${hermesHome}/profiles     2770 ${cfg.user} ${cfg.group} - -"
+    "d ${hermesHome}/profiles/ivr 2770 ${cfg.user} ${cfg.group} - -"
+  ];
+
   # uvx/npx-launched MCP servers and agent-installed tools download prebuilt
   # binaries. nix-ld lets those run without patching.
   programs.nix-ld.enable = true;
