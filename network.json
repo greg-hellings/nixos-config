@@ -43,6 +43,7 @@
     "hermes": {
       "ip": "10.42.1.22",
       "nebulaIp": "10.157.0.9",
+      "pubkey": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICOQvzgNv94QsmfjeklcTrUYIfSU5n8zqXrfnD0TCPmB",
       "system": "x86_64-linux",
       "tags": ["server"]
     },
