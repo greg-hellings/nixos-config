@@ -64,6 +64,17 @@ def genNebulaCert [ --ips: string, --name: string ] {
     cat $private | agenix -e $'nebula/($name).key.age'
 }
 
+def genCiCert [ $host: string ] {
+	# add "nix-farm/$name.key.age".publicKeys = everyone; to secrets.nix, then:
+	cd /etc/nixos/secrets/
+	agenix -d nix-farm/ca.key.age | save -f /tmp/ca.key
+	let name = $'ci-($host)'
+	openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt -out $'/tmp/($name).key'
+	openssl req -new -key $'/tmp/($name).key' -subj $'/CN=($name)' -out $'/tmp/($name).csr'
+	$env.SAN = $"DNS:($host).nebula.thehellings.com"
+	openssl x509 -req -in $'/tmp/($name).csr' -CA /etc/nixos/secrets/nix-farm/ca.crt -CAkey /tmp/ca.key -CAcreateserial -days 3650 -sha256 -extfile /etc/nixos/secrets/nix-farm/ext.cnf -extensions leaf -out $'/etc/nixos/secrets/nix-farm/($name).crt'
+	cat $'/tmp/($name).key' | agenix -e $'nix-farm/($name).key.age'
+}
 
 def rebuild [ $target: string = "switch" ] {
     if (uname | get operating-system) == "Darwin" {

@@ -121,6 +121,7 @@ in
   "nix-farm/ci-exodus.key.age".publicKeys = everyone;
   "nix-farm/ci-genesis.key.age".publicKeys = everyone;
   "nix-farm/ci-gitea.key.age".publicKeys = everyone;
+  "nix-farm/ci-hermes.key.age".publicKeys = everyone;
   "nix-farm/ci-hosea.key.age".publicKeys = everyone;
   "nix-farm/ci-immich.key.age".publicKeys = everyone;
   "nix-farm/ci-kuma.key.age".publicKeys = everyone;

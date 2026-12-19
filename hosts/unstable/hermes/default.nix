@@ -65,16 +65,17 @@ in
     nebula.enable = true;
     # Nothing built here is worth pushing to niks3.
     nix.cache = false;
-    # TODO: issue nix-farm/ci-hermes.{crt,key.age} (secrets/nix-farm/README.md)
-    # and drop this to use the build farm like the other clients.
-    nix-farm.client.enable = false;
-    proxies = lib.genAttrs [
-      "hermes.thehellings.lan"
-      "hermes.nebula.thehellings.com"
-    ] (_: {
-      target = "http://127.0.0.1:9119";
-      genAliases = false;
-    });
+    nix-farm.client.enable = true;
+    proxies =
+      lib.genAttrs
+        [
+          "hermes.thehellings.lan"
+          "hermes.nebula.thehellings.com"
+        ]
+        (_: {
+          target = "http://127.0.0.1:9119";
+          genAliases = false;
+        });
   };
 
   nix.settings.sandbox = false;
