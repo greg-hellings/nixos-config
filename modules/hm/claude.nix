@@ -75,7 +75,9 @@ let
     ] ++ cfg.ask;
     defaultMode = cfg.defaultMode;
     deny = [
-      "Bash(git commit *)"
+      "Bash(git add)"
+      "Bash(git -C * add -A*)"
+      "Bash(git commit*)"
       "Bash(git push *)"
       "Bash(rm -rf *)"
       "Edit(~/.claude/**)"
