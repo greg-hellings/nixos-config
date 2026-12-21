@@ -64,8 +64,6 @@ in
 
   greg = {
     nebula.enable = true;
-    # Nothing built here is worth pushing to niks3.
-    nix.cache = false;
     nix-farm.client.enable = true;
     proxies =
       lib.genAttrs
