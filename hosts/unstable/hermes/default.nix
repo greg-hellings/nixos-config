@@ -81,8 +81,10 @@ in
 
   nix.settings.sandbox = false;
 
-  # Gitea system webhooks -> the emily profile's webhook platform
-  # (http://hermes.thehellings.lan:8644/webhooks/<route>).
+  # Gitea system webhooks -> the emily profile's webhook routes. Under
+  # multiplex_profiles a secondary profile never binds its own webhook port;
+  # its routes are served by the DEFAULT profile's webhook listener at
+  # http://hermes.thehellings.lan:8644/p/<profile>/webhooks/<route>.
   networking.firewall.allowedTCPPorts = [ 8644 ];
 
   systemd.tmpfiles.rules = [
@@ -123,6 +125,13 @@ in
       settings = {
         terminal.backend = "local";
         toolsets = [ "all" ];
+        # The shared webhook listener for every served profile (see the
+        # firewall note above). Without it, emily's Gitea and Uptime Kuma
+        # routes have had nothing listening since the move to this host.
+        platforms.webhook = {
+          enabled = true;
+          extra.port = 8644;
+        };
       };
     };
 
