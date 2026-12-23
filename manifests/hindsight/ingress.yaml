@@ -1,0 +1,29 @@
+# LAN access for the Hindsight server on the hermes CT.
+# *.k3s.thehellings.lan -> keepalived VIP
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: tei-direct
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: hindsight-rerank.k3s.thehellings.lan
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: tei-rerank
+                port:
+                  name: http
+    - host: hindsight-embed.k3s.thehellings.lan
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: tei-embed
+                port:
+                  name: http

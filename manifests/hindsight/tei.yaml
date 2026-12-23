@@ -1,0 +1,196 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tei-rerank
+  labels:
+    app.kubernetes.io/name: tei-rerank
+    app.kubernetes.io/part-of: hindsight
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: tei-rerank
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: tei-rerank
+        app.kubernetes.io/part-of: hindsight
+    spec:
+      # jeremiah runs llama-cpp for Hindsight and is the slower CPU: the
+      # same 128-pair rerank took ~3.4 s there vs ~2.0 s on isaiah.
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: NotIn
+                    values:
+                      - jeremiah
+      containers:
+        - name: tei
+          # Tag from the model card. The CPU image needs AVX; the hermes CT
+          # (pve3, Westmere) has none, which is why this runs here.
+          image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.9.3
+          args:
+            - --model-id
+            - hindsight-ai/hs-rerank-1
+            - --auto-truncate
+            # Default is one tokenizer worker per core.
+            - --tokenization-workers
+            - "4"
+            # Hindsight sends rerank batches of up to 128 pairs.
+            - --max-client-batch-size
+            - "128"
+          env:
+            - name: HF_HOME
+              value: /data
+          ports:
+            - name: http
+              containerPort: 80
+              protocol: TCP
+          # Measured: ~6.3 GiB resident after warmup (ONNX Runtime keeps the
+          # arena from the 8k-token warmup batch); 2 GiB was OOMKilled.
+          resources:
+            requests:
+              cpu: 500m
+              memory: 7Gi
+            limits:
+              memory: 8Gi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+      volumes:
+        # Model weights (~0.5 GB) are re-downloaded on reschedule; not worth
+        # a Longhorn volume.
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tei-rerank
+  labels:
+    app.kubernetes.io/name: tei-rerank
+    app.kubernetes.io/part-of: hindsight
+spec:
+  type: ClusterIP
+  ports:
+    - port: 80
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    app.kubernetes.io/name: tei-rerank
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tei-embed
+  labels:
+    app.kubernetes.io/name: tei-embed
+    app.kubernetes.io/part-of: hindsight
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: tei-embed
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: tei-embed
+        app.kubernetes.io/part-of: hindsight
+    spec:
+      # jeremiah runs llama-cpp for Hindsight and is the slower CPU: the
+      # same 128-pair rerank took ~3.4 s there vs ~2.0 s on isaiah.
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: NotIn
+                    values:
+                      - jeremiah
+      containers:
+        - name: tei
+          image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.9.3
+          args:
+            - --model-id
+            - hindsight-ai/hs-embed-1
+            - --auto-truncate
+            # Default is one tokenizer worker per core.
+            - --tokenization-workers
+            - "4"
+          env:
+            - name: HF_HOME
+              value: /data
+          ports:
+            - name: http
+              containerPort: 80
+              protocol: TCP
+          # Measured: ~6.3 GiB resident after warmup (ONNX Runtime keeps the
+          # arena from the 8k-token warmup batch); 2 GiB was OOMKilled.
+          resources:
+            requests:
+              cpu: 500m
+              memory: 7Gi
+            limits:
+              memory: 8Gi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+      volumes:
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tei-embed
+  labels:
+    app.kubernetes.io/name: tei-embed
+    app.kubernetes.io/part-of: hindsight
+spec:
+  type: ClusterIP
+  ports:
+    - port: 80
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    app.kubernetes.io/name: tei-embed

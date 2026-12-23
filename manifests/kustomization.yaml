@@ -7,3 +7,4 @@ resources:
   - databases
   - matrix
   - monitoring
+  - hindsight

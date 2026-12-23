@@ -1,0 +1,9 @@
+# Reranker and embedding model for Hindsight (emily's memory, server on the
+# hermes CT). They run here because hermes has no AVX: torch's CPU kernels
+# die with SIGILL in hs-rerank-1's rotary embedding there.
+namespace: hindsight
+
+resources:
+  - namespace.yaml
+  - tei.yaml
+  - ingress.yaml
