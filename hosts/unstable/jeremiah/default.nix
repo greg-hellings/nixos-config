@@ -18,6 +18,7 @@ in
 {
   imports = [
     ./hardware-configuration.nix
+    ./llama-cpp.nix
     top.buildbot.nixosModules.nixbot
   ];
 
@@ -100,6 +101,11 @@ in
   };
 
   hardware = {
+    # The Navi10 card needs amdgpu/navi10_*.bin from linux-firmware. Without
+    # this the firmware dir has no amdgpu blobs (neither in the system nor in
+    # the initrd, where amdgpu is loaded), init fails with "Direct firmware
+    # load ... failed with error -2" and the card is left on simpledrm.
+    enableRedistributableFirmware = true;
     graphics = {
       enable = true;
       enable32Bit = true;
