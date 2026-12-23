@@ -132,5 +132,4 @@ in
   "lithic/cargo-config.toml.age".publicKeys = everyone;
 
   "hermes.age".publicKeys = everyone;
-  "hindsight.age".publicKeys = everyone;
 }
