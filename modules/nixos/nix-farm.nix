@@ -83,7 +83,8 @@ in
 
     maxJobs = lib.mkOption {
       type = lib.types.ints.positive;
-      default = 64;
+      # Was 64: two clients' wide builds piled onto jeremiah and OOMed it.
+      default = 32;
       description = "Builds a client sends to the farm at once, per system";
     };
 
