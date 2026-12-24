@@ -6,8 +6,9 @@
 }:
 
 # Hindsight (https://github.com/vectorize-io/hindsight) as the external
-# memory provider for the emily profile. Hermes keeps its built-in
-# MEMORY.md/USER.md (small, always in the prompt). Hindsight adds a long-term
+# memory provider for the emily and applicator profiles, one bank each (see
+# hindsightProfiles). Hermes keeps its built-in MEMORY.md/USER.md (small,
+# always in the prompt). Hindsight adds a long-term
 # bank: it recalls relevant facts before each turn, retains conversations, and
 # exposes hindsight_recall/retain/reflect tools.
 #
@@ -70,6 +71,31 @@ let
     rm -rf $out/tests
   '';
 
+  # Profiles that use Hindsight, each with its own bank. Banks are fully
+  # isolated: a profile only sees another bank if its config.json lists it
+  # in recall_additional_banks.
+  hindsightProfiles = [
+    "emily"
+    "applicator"
+  ];
+
+  # Read by the plugin from the active profile's HERMES_HOME.
+  pluginConfig =
+    bank:
+    builtins.toJSON {
+      mode = "local_external";
+      api_url = "http://127.0.0.1:${toString apiPort}";
+      bank_id = bank;
+      memory_mode = "hybrid";
+      # Keep "💭 Hindsight ..." status lines out of the Matrix rooms.
+      recall_indicator = false;
+      retain_indicator = false;
+      # Recall ranks rather than judges; drop the unrelated tail.
+      recall_min_scores = {
+        reranker = 0.25;
+      };
+    };
+
   py = cfg.package.python.pkgs;
   mkHindsightLib =
     pname: subdir:
@@ -91,20 +117,9 @@ in
       (mkHindsightLib "hindsight-embed" "hindsight-embed")
     ];
 
-    # Read by the plugin from the active profile's HERMES_HOME.
-    hermes-agent.hermesHomeFiles."profiles/emily/hindsight/config.json" = builtins.toJSON {
-      mode = "local_external";
-      api_url = "http://127.0.0.1:${toString apiPort}";
-      bank_id = "emily";
-      memory_mode = "hybrid";
-      # Keep "💭 Hindsight ..." status lines out of the Matrix rooms.
-      recall_indicator = false;
-      retain_indicator = false;
-      # Recall ranks rather than judges; drop the unrelated tail.
-      recall_min_scores = {
-        reranker = 0.25;
-      };
-    };
+    hermes-agent.hermesHomeFiles = lib.listToAttrs (
+      map (p: lib.nameValuePair "profiles/${p}/hindsight/config.json" (pluginConfig p)) hindsightProfiles
+    );
 
     postgresql = {
       package = pkgs.postgresql_18;
@@ -192,9 +207,9 @@ in
       };
     };
 
-    tmpfiles.rules = [
-      "d ${hermesHome}/profiles/emily/plugins 0750 ${cfg.user} ${cfg.group} - -"
-      "L+ ${hermesHome}/profiles/emily/plugins/hindsight - - - - ${plugin}"
-    ];
+    tmpfiles.rules = lib.concatMap (p: [
+      "d ${hermesHome}/profiles/${p}/plugins 0750 ${cfg.user} ${cfg.group} - -"
+      "L+ ${hermesHome}/profiles/${p}/plugins/hindsight - - - - ${plugin}"
+    ]) hindsightProfiles;
   };
 }
