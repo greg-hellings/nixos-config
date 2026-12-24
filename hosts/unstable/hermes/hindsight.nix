@@ -165,8 +165,11 @@ in
       # The migrations run `CREATE EXTENSION vector`, which needs a superuser.
       hindsight-db-setup = {
         description = "Create the pgvector extension in the hindsight database";
-        after = [ "postgresql.service" ];
-        requires = [ "postgresql.service" ];
+        # The hindsight database comes from ensureDatabases, which runs in
+        # postgresql-setup.service, not postgresql.service. Ordering only
+        # after the server raced it: psql exited 2 (no such database).
+        after = [ "postgresql-setup.service" ];
+        requires = [ "postgresql-setup.service" ];
         wantedBy = [ "multi-user.target" ];
         serviceConfig = {
           Type = "oneshot";
