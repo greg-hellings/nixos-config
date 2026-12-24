@@ -17,6 +17,7 @@ let
 in
 {
   imports = [
+    ./build-limits.nix
     ./hardware-configuration.nix
     ./llama-cpp.nix
     top.buildbot.nixosModules.nixbot
