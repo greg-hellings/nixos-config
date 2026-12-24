@@ -60,6 +60,7 @@ in
   imports = [
     "${modulesPath}/virtualisation/proxmox-lxc.nix"
     top.hermes.nixosModules.default
+    ./hindsight.nix
   ];
 
   greg = {
