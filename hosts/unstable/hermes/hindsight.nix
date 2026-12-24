@@ -124,14 +124,18 @@ in
   virtualisation = {
     # pve3 has no overlay module loaded (not in /proc/filesystems here) and an
     # unprivileged CT can't load it, so podman's default overlay driver
-    # would fail. vfs works anywhere; it costs disk (one full copy per layer,
-    # roughly 3x the ~2 GB image).
+    # would fail. vfs works anywhere, but every layer is a full copy of the
+    # rootfs so far: the first pull of the full 2 GB image wrote >11 GB and
+    # held the colmena switch for 10+ minutes.
     containers.storage.settings.storage.driver = "vfs";
 
     oci-containers = {
       backend = "podman";
       containers.hindsight = {
-        image = "ghcr.io/vectorize-io/hindsight:${version}@sha256:608bcc867c373e7f2728d192b1c24def4f45ccbf2b31b3275fe16296ed2d59a2";
+        # -slim: same server and UI, without torch and the bundled local
+        # models (0.6 GB vs 2.05 GB compressed). Embeddings and reranking run
+        # on TEI in k3s and torch can't run on this no-AVX CPU anyway.
+        image = "ghcr.io/vectorize-io/hindsight:${version}-slim@sha256:3814ed62378220d3371bdcaa878aec5a4838e36a8076ca728c60ad89cd9f20f3";
         # Host networking: reach postgres on loopback and bind the API/UI to
         # loopback only. The firewall stays closed for both.
         extraOptions = [ "--network=host" ];
