@@ -15,7 +15,7 @@
 #
 # Placement: the GPU (Navi10, Vulkan) takes attention and the dense weights,
 # which is what makes long-prompt processing fast; the routed experts stay in
-# system RAM (--cpu-moe). jeremiah is also an etcd member and the build-farm
+# system RAM (--cpu-moe) and are streamed to the GPU for large batches. jeremiah is also an etcd member and the build-farm
 # scheduler, so the unit runs at low CPU/IO weight and with a memory ceiling:
 # under contention, builds and k3s win.
 #
@@ -33,12 +33,27 @@ in
       inherit port;
       hf-repo = "ggml-org/Qwen4-35B-A3B-GGUF:Q4_K_M";
       alias = "qwen4-35b-a3b";
-      # Two slots of 64k each: Hindsight retains can run concurrently and a
-      # single reflect/consolidation prompt has been seen near 50k tokens.
-      ctx-size = 131072;
+      # Two slots sharing one 64k KV pool: Hindsight retains run
+      # concurrently, and with a unified pool a single long reflect or
+      # consolidation prompt can still use most of the 64k. Halved from 128k
+      # to leave VRAM for the larger ubatch below (the card was at 7.4/8 GB).
+      ctx-size = 65536;
+      kv-unified = true;
       parallel = 2;
       n-gpu-layers = 999;
       cpu-moe = true;
+      # Prompt processing (about half of each Hindsight call: 3.5-4.5k
+      # prompt tokens at 77-95 tok/s) streams the CPU-resident experts to
+      # the GPU once per ubatch. A 2048-token ubatch cuts a 4.5k-token
+      # prompt from 9 transfers to 3.
+      ubatch-size = 2048;
+      # The default (mmap) leaves the experts in the page cache, which the
+      # GPU can only copy from via a staging buffer. Loading them into
+      # regular memory lets llama.cpp use pinned host buffers, as its own
+      # startup warning suggests ("tensor overrides to CPU are used with
+      # mmap enabled - consider using --load-mode none"). The cost is
+      # rereading ~33 GB from NVMe on every restart.
+      load-mode = "none";
       flash-attn = "on";
       jinja = true;
       # Physical cores; SMT siblings don't help a bandwidth-bound decode.
