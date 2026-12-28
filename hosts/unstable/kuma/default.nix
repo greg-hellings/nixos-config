@@ -13,7 +13,9 @@
     proxies =
       let
         tgt = {
-          target = "http://localhost:${config.services.uptime-kuma.settings.PORT}";
+          # uptime-kuma binds HOST (127.0.0.1) only; "localhost" lets nginx
+          # try [::1] first and log "connection refused" on every request.
+          target = "http://${config.services.uptime-kuma.settings.HOST}:${config.services.uptime-kuma.settings.PORT}";
           genAliases = false;
         };
       in
