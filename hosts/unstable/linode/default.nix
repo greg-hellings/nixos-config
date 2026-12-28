@@ -607,6 +607,14 @@ in
         "network-online.target"
       ];
     };
+    # The nixpkgs acme module retries a failed order every 15 minutes
+    # (Restart=on-failure, RestartSec=15min). In Dec 2026 a badNonce streak
+    # turned into ~1,200 failed orders, and Let's Encrypt then paused the
+    # account for *.thehellings.com (429 rateLimited), which retrying can
+    # never clear. Back off to 2h so a persistent failure stays well under
+    # LE's failed-validation limits; the 2h AcmeRenewalStuck alert in
+    # manifests/monitoring/alerts.yaml surfaces it instead.
+    "acme-order-renew-thehellings.com".serviceConfig.RestartSec = lib.mkForce "2h";
   };
 
   users.users.haproxy.extraGroups = [
