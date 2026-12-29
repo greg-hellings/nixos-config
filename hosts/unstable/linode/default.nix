@@ -120,8 +120,16 @@ in
   security.acme = {
     acceptTerms = true;
     defaults = {
-      # dnsPropagationCheck was split upstream; disable both to keep prior behavior
-      dnsAuthoritativePropagationCheck = false;
+      # Linode's (now Akamai-hosted) nameservers publish zone changes in
+      # batches, not immediately. With both checks off, lego told LE to
+      # validate ~30 s after creating the TXT record and deleted it ~40 s
+      # later, before it was ever served. LE saw the *.thehellings.com
+      # wildcard CNAME instead ("Incorrect TXT record v=spf1 ... found at
+      # _acme-challenge"). Poll Linode's authoritative servers until all of
+      # them serve the record; see LINODE_PROPAGATION_TIMEOUT below.
+      # The recursive check stays off: dnsResolver already points at those
+      # same authoritative servers.
+      dnsAuthoritativePropagationCheck = true;
       dnsRecursivePropagationCheck = false;
       dnsResolver = "92.123.95.3:53,92.123.94.3:53,92.123.94.2:53,92.123.95.4:53,92.123.95.2:53";
       email = "greg.hellings@gmail.com";
@@ -614,7 +622,15 @@ in
     # never clear. Back off to 2h so a persistent failure stays well under
     # LE's failed-validation limits; the 2h AcmeRenewalStuck alert in
     # manifests/monitoring/alerts.yaml surfaces it instead.
-    "acme-order-renew-thehellings.com".serviceConfig.RestartSec = lib.mkForce "2h";
+    "acme-order-renew-thehellings.com" = {
+      serviceConfig.RestartSec = lib.mkForce "2h";
+      # lego's linode provider only waits 2 min for propagation by default;
+      # Akamai documents up to 30 min for its nameservers to pick up a change.
+      environment = {
+        LINODE_PROPAGATION_TIMEOUT = "2400";
+        LINODE_POLLING_INTERVAL = "30";
+      };
+    };
   };
 
   users.users.haproxy.extraGroups = [
