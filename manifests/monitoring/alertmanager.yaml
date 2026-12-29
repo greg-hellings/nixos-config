@@ -144,6 +144,10 @@ data:
       group_interval: 5m
       repeat_interval: 12h
       routes:
+        # exodus is muted entirely: still scraped (metrics/dashboards keep
+        # working) but no alert about it is ever delivered. Must stay first.
+        - matchers: ['instance=~"exodus([.:].*)?"']
+          receiver: "null"
         - matchers: [alertname="Watchdog"]
           receiver: "null"
         - matchers: [severity=~"info|none"]
