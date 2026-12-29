@@ -624,6 +624,15 @@ in
     # manifests/monitoring/alerts.yaml surfaces it instead.
     "acme-order-renew-thehellings.com" = {
       serviceConfig.RestartSec = lib.mkForce "2h";
+      # Keep deploys from blocking on a renewal. switch-to-configuration
+      # restarts any changed unit that is active or activating, and that
+      # includes this oneshot sitting in auto-restart after a failure. It
+      # then waits for the job, which means lego's full DNS propagation wait
+      # (up to LINODE_PROPAGATION_TIMEOUT). With this off, a renewal still
+      # starts on deploy, but asynchronously: when the lego script changes,
+      # acme-thehellings.com is restarted through its restartTriggers and
+      # pulls this unit in via Wants=, and s-t-c doesn't wait on that job.
+      restartIfChanged = false;
       # lego's linode provider only waits 2 min for propagation by default;
       # Akamai documents up to 30 min for its nameservers to pick up a change.
       environment = {
