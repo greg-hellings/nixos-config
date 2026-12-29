@@ -39,7 +39,6 @@ in
   environment.systemPackages = with pkgs; [
     bind
     graphviz
-    nix-du
     pgloader
     podman-compose
     pkgs'.upgrade-pg-cluster
