@@ -199,7 +199,7 @@ spec:
         - name: alertmanager
           image: prom/alertmanager:v0.35.1
           args:
-            - --config.file=/etc/alertmanager/alertmanager.yml
+            - --config.file=/etc/alertmanager/config/alertmanager.yml
             - --storage.path=/alertmanager
             - --web.external-url=http://alertmanager.k3s.thehellings.lan
             - --web.route-prefix=/
@@ -218,9 +218,14 @@ spec:
             limits:
               memory: 128Mi
           volumeMounts:
+            # Mount the ConfigMap as a directory, NOT via subPath: kubelet
+            # never refreshes subPath mounts, so ConfigMap edits would only
+            # land after a pod restart. As a directory mount, an edit shows up
+            # in the pod within ~1-2 min (kubelet sync) and a
+            # `curl -X POST .../-/reload` then picks it up.
             - name: config
-              mountPath: /etc/alertmanager/alertmanager.yml
-              subPath: alertmanager.yml
+              mountPath: /etc/alertmanager/config
+              readOnly: true
             - name: secrets
               mountPath: /etc/alertmanager/secrets
               readOnly: true
